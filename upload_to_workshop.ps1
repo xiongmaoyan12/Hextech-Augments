@@ -19,7 +19,7 @@ if (-not (Test-Path (Join-Path $ContentFolder "manifest.xml"))) {
 $preview = Join-Path $root "media\preview.jpg"
 if (-not (Test-Path $preview)) { throw "未找到预览图: $preview" }
 
-$template = Join-Path $root "workshop\workshop.vdf"
+$template = Join-Path $root "workshop\workshop.vdf.template"
 if (-not (Test-Path $template)) { throw "未找到模板: $template" }
 
 $vdfText = Get-Content -LiteralPath $template -Raw -Encoding UTF8

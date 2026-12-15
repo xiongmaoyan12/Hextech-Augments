@@ -26,3 +26,47 @@
 - **Augment Reforging**: 1 paid reforge (300¢) per run plus unlimited free reforges via Chrono Reforge Chips.
 - **11 Custom Pixel-Art Hextech Items**: 5 utility consumables + 6 passive-aura rare relics dropped from Pandora's Pawn Jackpots.
 - **Zero BepInEx required, Zero sensitive capabilities, 100% CN/EN localization.**
+
+---
+
+## 截图 / Screenshots
+
+| 创意工坊 Mod 管理器 | 海克斯三选一（首次免费刷新） | 工业流派符文 |
+|---|---|---|
+| ![Mod manager](media/screenshots/01_mod_manager_preview.jpg) | ![Hextech offer](media/screenshots/02_hextech_offer_free_reroll.jpg) | ![Industry offer](media/screenshots/03_hextech_offer_industry.jpg) |
+
+---
+
+## 从源码构建 / Build from source
+
+需要 .NET SDK，以及本机的 *Probably Stolen* 安装目录。项目通过 MSBuild 属性 `GameDir` 定位游戏程序集（默认 `D:\Steam\steamapps\common\Probably Stolen`，可用 `-p:GameDir=...` 覆盖）：
+
+```powershell
+# Mod DLL（输出 bin/Release/netstandard2.1/DeepSpaceHextech.dll）
+dotnet build -c Release -p:GameDir="D:\Steam\steamapps\common\Probably Stolen"
+
+# 创意工坊上传工具（可选，net8.0）
+dotnet build tools/uploader -c Release -p:GameDir="D:\Steam\steamapps\common\Probably Stolen"
+```
+
+## 项目结构 / Repository layout
+
+```text
+Core/           符文目录、数值配置、状态、羁绊、开局奇遇与本地化
+Plugin/         原生 IMod 入口与设置
+Systems/        Harmony 补丁（鉴宝 / 黑市 / 工业 / 派系 / 经济 / 拾荒 / 潘多拉柜 / 海克斯物品 / v1.1 新符文）
+UI/             像素风 UI 与程序化像素图
+tools/uploader  Steam 创意工坊上传工具源码
+workshop/       manifest.xml（Mod 清单）、Textures/Items 像素物品图与 workshop.vdf 模板
+media/          预览图与截图
+SPEC.md         工程规格
+V1.1_PLAN.md    v1.1 开发计划
+MODLOG.md       开发与逆向记录
+```
+
+---
+
+## Credits & Disclosure
+- Built for *Probably Stolen* using its native `IMod` / `HarmonyLib` modding API.
+- Developed with assistance from AI coding agents (Antigravity / Codex).
+- License: MIT
