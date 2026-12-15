@@ -1,6 +1,5 @@
 # Hextech Augments (海克斯强化符文)
 
-**Author / 作者**：汐  
 **Version / 版本**：1.1.0  
 **GitHub**：https://github.com/xiongmaoyan12/Hextech-Augments  
 **Mod ID**：`deepspace.hextech`  
