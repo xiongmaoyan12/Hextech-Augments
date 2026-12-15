@@ -194,10 +194,19 @@ namespace DeepSpaceHextech
                 {
                     float multiplier = UnityEngine.Random.Range(2.0f, 2.6f);
                     long targetVal = Math.Min(oldValue + 1500L, Math.Max(oldValue + 10L, (long)Mathf.RoundToInt(oldValue * multiplier)));
-                    GameItem prize = CreateRarePrize(oldValue, multiplier);
+                    GameItem prize = null;
+                    // 35% 概率在大爆时额外爆出海克斯专属稀世藏品或棱彩盲盒魔方！
+                    if (UnityEngine.Random.value < 0.35f)
+                    {
+                        string specialId = UnityEngine.Random.value < 0.28f
+                            ? HextechItems.PrismCube
+                            : HextechItems.AllRelics[UnityEngine.Random.Range(0, HextechItems.AllRelics.Length)];
+                        prize = DirectoryMaster.Item(specialId);
+                    }
+                    if (prize == null) prize = CreateRarePrize(oldValue, multiplier);
                     if (prize != null)
                     {
-                        if (prize.unitValue > targetVal) prize.SetValue(targetVal);
+                        if (prize.unitValue > targetVal && !prize.identifier.StartsWith("hextech_")) prize.SetValue(targetVal);
                         Replace(inventory, item, prize);
                         item = prize;
                     }
@@ -205,7 +214,10 @@ namespace DeepSpaceHextech
                     {
                         item.SetValue(targetVal);
                     }
-                    outcome = $"★ 大爆！质变为高阶稀有品：{item.GetDisplayName(true)}（估值 {item.unitValue}¢）";
+                    // 25% 额外附赠 1 枚时空重铸芯片到桌面
+                    if (UnityEngine.Random.value < 0.25f) HextechItems.SpawnToShop(HextechItems.ReforgeChip);
+                    outcome = HextechLoc.T($"★ 大爆！质变为高阶稀有品：{item.GetDisplayName(true)}（估值 {item.unitValue}¢）",
+                        $"★ JACKPOT! Mutated into {item.GetDisplayName(true)} ({item.unitValue}¢)");
                     sfx = HextechSfx.PandoraJackpot;
                     toastColor = new Color(0.82f, 0.45f, 1f);
                 }

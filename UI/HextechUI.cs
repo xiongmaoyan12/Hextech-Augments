@@ -183,6 +183,103 @@ namespace DeepSpaceHextech
             if (changed) LayoutToasts();
         }
 
+        public void ShowPortalOffer(IList<HextechPortal> portals)
+        {
+            Guard(delegate
+            {
+                if (canvas == null || portals == null || portals.Count == 0) return;
+                mainPanel.gameObject.SetActive(false);
+                ClearChildren(offerPanel);
+                refreshLabels.Clear();
+                offerButtons.Clear();
+
+                Color theme = Cyan;
+                Text head = Label(offerPanel, HextechLoc.T("选择本局空间站奇遇", "SELECT STATION PORTAL"), 30, Ink, 0, 6, 1040, 42);
+                head.alignment = TextAnchor.MiddleCenter;
+                Place(MakeBox(offerPanel, "左金线", new Color(theme.r, theme.g, theme.b, 0.55f), false), 220, 56, 260, 1.5f);
+                Place(MakeBox(offerPanel, "右金线", new Color(theme.r, theme.g, theme.b, 0.55f), false), 560, 56, 260, 1.5f);
+                RectTransform star = MakeRect(offerPanel, "中心星芒");
+                Place(star, 513, 50, 14, 14);
+                Image starImg = star.gameObject.AddComponent<Image>();
+                starImg.sprite = HextechPixelArt.Diamond;
+                starImg.color = theme;
+                starImg.raycastTarget = false;
+
+                float cardWidth = 296;
+                float cardHeight = 424;
+                float gap = 36;
+                float left = (1040 - portals.Count * cardWidth - (portals.Count - 1) * gap) / 2f;
+
+                for (int i = 0; i < portals.Count; i++)
+                {
+                    HextechPortal portal = portals[i];
+                    string pid = portal.Id;
+                    Color acc = portal.Accent;
+
+                    RectTransform frame = MakeRect(offerPanel, "奇遇_" + pid);
+                    Place(frame, left + i * (cardWidth + gap), 88, cardWidth, cardHeight);
+                    Image bgImg = frame.gameObject.AddComponent<Image>();
+                    bgImg.sprite = HextechPixelArt.CardFrame;
+                    bgImg.color = Color.white;
+                    bgImg.raycastTarget = true;
+
+                    Button btn = frame.gameObject.AddComponent<Button>();
+                    ColorBlock cb = btn.colors;
+                    cb.normalColor = Color.white;
+                    cb.highlightedColor = new Color(1.16f, 1.16f, 1.22f, 1f);
+                    cb.pressedColor = new Color(0.86f, 0.88f, 0.94f, 1f);
+                    btn.colors = cb;
+                    btn.onClick.AddListener(delegate { Dispatch(delegate { owner.OnChoosePortal(pid); }); });
+                    offerButtons.Add(btn);
+
+                    Border(frame, acc);
+                    Place(MakeBox(frame, "顶条", acc, false), 0, 0, cardWidth, 3);
+
+                    RectTransform hexFill = MakeRect(frame, "六边形底");
+                    Place(hexFill, (cardWidth - 84) / 2f, 34, 84, 84);
+                    Image hf = hexFill.gameObject.AddComponent<Image>();
+                    hf.sprite = HextechPixelArt.HexEmblem;
+                    hf.raycastTarget = false;
+                    RectTransform hexRim = MakeRect(hexFill, "六边形环");
+                    Stretch(hexRim, 0, 0, 0, 0);
+                    Image hr = hexRim.gameObject.AddComponent<Image>();
+                    hr.sprite = HextechPixelArt.HexOutline;
+                    hr.color = acc;
+                    hr.raycastTarget = false;
+
+                    Text title = Label(frame, portal.Name, 23, Ink, 20, 136, cardWidth - 40, 34);
+                    title.alignment = TextAnchor.MiddleCenter;
+
+                    Place(MakeBox(frame, "左线", new Color(acc.r, acc.g, acc.b, 0.45f), false), 46, 178, 88, 1);
+                    Place(MakeBox(frame, "右线", new Color(acc.r, acc.g, acc.b, 0.45f), false), 162, 178, 88, 1);
+
+                    Text desc = Label(frame, portal.Description, 16, new Color(0.88f, 0.86f, 0.80f), 24, 198, cardWidth - 48, 118);
+                    desc.alignment = TextAnchor.UpperCenter;
+                    desc.resizeTextForBestFit = true;
+                    desc.resizeTextMinSize = 13;
+                    desc.resizeTextMaxSize = 16;
+
+                    Text fl = Label(frame, portal.Flavor, 13, Muted, 22, 322, cardWidth - 44, 52);
+                    fl.alignment = TextAnchor.UpperCenter;
+                    fl.fontStyle = FontStyle.Italic;
+                    fl.resizeTextForBestFit = true;
+                    fl.resizeTextMinSize = 11;
+                    fl.resizeTextMaxSize = 13;
+
+                    Text foot = Label(frame, HextechLoc.T("全局奇遇 · 贯穿整局", "RUN PORTAL · ALL RUN"), 12, acc, 20, 384, cardWidth - 40, 22);
+                    foot.alignment = TextAnchor.MiddleCenter;
+                }
+
+                Label(offerPanel, HextechLoc.T("点击任意空间站奇遇开启本局之旅", "Click a Portal to begin your run"), 13, Muted, 0, 540, 1040, 24).alignment = TextAnchor.MiddleCenter;
+                offerAnimStart = Time.unscaledTime;
+                if (backdrop != null) { backdrop.gameObject.SetActive(true); backdrop.SetAsLastSibling(); }
+                offerPanel.gameObject.SetActive(true);
+                offerPanel.SetAsLastSibling();
+                floatingButton.SetAsLastSibling();
+                FitPanels();
+            });
+        }
+
         public void ShowOffer(IList<HextechCard> cards)
         {
             Guard(delegate
@@ -487,14 +584,26 @@ namespace DeepSpaceHextech
                 dImg.raycastTarget = false;
 
                 // 大留白居中正文（无多余内嵌黑框！）
-                Text description = Label(frame, HextechLoc.CardDesc(card), 16, new Color(0.86f, 0.84f, 0.78f), 26, 204, cardWidth - 52, 152);
+                Text description = Label(frame, HextechLoc.CardDesc(card), 16, new Color(0.88f, 0.86f, 0.80f), 24, 196, cardWidth - 48, 112);
                 description.alignment = TextAnchor.UpperCenter;
                 description.resizeTextForBestFit = true;
                 description.resizeTextMinSize = 13;
                 description.resizeTextMaxSize = 16;
 
+                // 卡片趣味旁白（暖灰斜体）
+                string flavor = HextechLoc.CardFlavor(card);
+                if (!string.IsNullOrEmpty(flavor))
+                {
+                    Text fl = Label(frame, flavor, 12, Muted, 22, 314, cardWidth - 44, 54);
+                    fl.alignment = TextAnchor.UpperCenter;
+                    fl.fontStyle = FontStyle.Italic;
+                    fl.resizeTextForBestFit = true;
+                    fl.resizeTextMinSize = 10;
+                    fl.resizeTextMaxSize = 12;
+                }
+
                 // 底部极简品质与流派标注
-                Text footer = Label(frame, QualityLabel(card) + "  ·  " + HextechLoc.CardCategory(card), 12, quality, 20, 376, cardWidth - 40, 24);
+                Text footer = Label(frame, QualityLabel(card) + "  ·  " + HextechLoc.CardCategory(card), 12, quality, 20, 382, cardWidth - 40, 24);
                 footer.alignment = TextAnchor.MiddleCenter;
 
                 // LOL 经典：每张卡牌正下方外部独立悬浮的刷新按钮！
@@ -542,22 +651,54 @@ namespace DeepSpaceHextech
                 Label(chip, active ? HextechLoc.T("● 已激活", "● ACTIVE") : HextechLoc.T("未激活", "Inactive"), 11, active ? Cyan : Muted, 8, 24, 158, 18);
             }
 
+            // 顶部：空间站奇遇 + 专属道具快捷栏
+            HextechPortal curPortal = PortalCatalog.Get(state == null ? "portal_standard" : state.PortalId);
+            int coins = HextechItems.CountOwnedItem(HextechItems.RerollCoin);
+            int chips = HextechItems.CountOwnedItem(HextechItems.ReforgeChip);
+            int pardons = HextechItems.CountOwnedItem(HextechItems.PardonPass);
+            int anvils = HextechItems.CountOwnedItem(HextechItems.StatAnvil);
+            int cubes = HextechItems.CountOwnedItem(HextechItems.PrismCube);
+
+            RectTransform infoBar = MakeBox(body, "奇遇道具栏", MetalDark, false);
+            Place(infoBar, 0, 68, 884, 38);
+            Border(infoBar, new Color(Cyan.r, Cyan.g, Cyan.b, 0.45f));
+            Label(infoBar, HextechLoc.T($"奇遇：{curPortal.Name}  |  刷新币×{coins}  重铸芯片×{chips}",
+                $"Portal: {curPortal.Name}  |  Coins×{coins}  Chips×{chips}"), 13, Ink, 12, 9, 430, 22);
+
+            float bx = 450;
+            if (pardons > 0)
+            {
+                Button b = MakeButton(infoBar, "用豁免", HextechLoc.T($"使用豁免令({pardons})", $"Pardon({pardons})"), delegate { Dispatch(owner.UsePardonPass); }, Amber);
+                Place(b.GetComponent<RectTransform>(), bx, 4, 138, 30); bx += 144;
+            }
+            if (anvils > 0)
+            {
+                Button b = MakeButton(infoBar, "用锻造", HextechLoc.T($"锻造属性({anvils})", $"Anvil({anvils})"), delegate { Dispatch(owner.UseStatAnvil); }, Purple);
+                Place(b.GetComponent<RectTransform>(), bx, 4, 138, 30); bx += 144;
+            }
+            if (cubes > 0)
+            {
+                Button b = MakeButton(infoBar, "开魔方", HextechLoc.T($"开启魔方({cubes})", $"Open Cube({cubes})"), delegate { Dispatch(owner.UsePrismCube); }, Purple);
+                Place(b.GetComponent<RectTransform>(), bx, 4, 138, 30);
+            }
+
             IList<HextechCard> selected = GetSelectedCards();
             if (selected == null || selected.Count == 0)
             {
-                Label(body, "尚未选择海克斯", 25, Ink, 24, 110, 850, 50).alignment = TextAnchor.MiddleCenter;
-                Label(body, "新一天开始时，将有机会选择新的经营增幅。", 17, Muted,
-                    24, 170, 850, 65).alignment = TextAnchor.MiddleCenter;
+                Label(body, HextechLoc.T("尚未选择强化符文", "No Augments Yet"), 24, Ink, 24, 140, 836, 46).alignment = TextAnchor.MiddleCenter;
+                Label(body, HextechLoc.T("新一天开始时，将有机会选择新的海克斯强化符文。", "New Hextech augments will appear at the start of eligible days."), 16, Muted,
+                    24, 194, 836, 56).alignment = TextAnchor.MiddleCenter;
                 return;
             }
             RectTransform listRoot = MakeRect(body, "列表容器");
-            Stretch(listRoot, 0, 74, 0, 0);
+            Stretch(listRoot, 0, 114, 0, 0);
             RectTransform content = MakeScroll(listRoot, "已选列表");
             int row = 0;
             foreach (HextechCard card in selected)
             {
                 if (card == null) continue;
-                RectTransform frame = MakePixelBox(content, "已选_" + card.Id, Surface, false, HextechPixelArt.CardFrame);
+                string cid = card.Id;
+                RectTransform frame = MakePixelBox(content, "已选_" + cid, Surface, false, HextechPixelArt.CardFrame);
                 frame.anchorMin = new Vector2(0, 1);
                 frame.anchorMax = new Vector2(1, 1);
                 frame.pivot = new Vector2(0.5f, 1);
@@ -574,17 +715,23 @@ namespace DeepSpaceHextech
                 icImg.sprite = HextechPixelArt.GetCategoryIcon(card.Category);
                 icImg.color = quality;
                 icImg.raycastTarget = false;
-                bool mirrored = state != null && state.MirroredAugmentId == card.Id;
-                string titleText = mirrored ? HextechLoc.CardName(card) + HextechLoc.T("  【×2 镜像翻倍】", "  [x1.75 CLONED]") : HextechLoc.CardName(card);
-                Label(frame, titleText, 19, quality, 74, 10, 560, 28);
-                Label(frame, HextechLoc.CardCategory(card) + "  ·  " + QualityLabel(card), 12, Muted, 74, 41, 460, 22);
-                string stat = state == null ? string.Empty : state.GetStatSummary(card.Id);
+                bool mirrored = state != null && state.MirroredAugmentId == cid;
+                string titleText = mirrored ? HextechLoc.CardName(card) + HextechLoc.T("  【镜像强化】", "  [CLONED]") : HextechLoc.CardName(card);
+                Label(frame, titleText, 19, quality, 74, 10, 460, 28);
+                Label(frame, HextechLoc.CardCategory(card) + "  ·  " + QualityLabel(card), 12, Muted, 74, 41, 380, 22);
+                string stat = state == null ? string.Empty : state.GetStatSummary(cid);
                 if (!string.IsNullOrEmpty(stat))
                 {
-                    Text statLabel = Label(frame, stat, 13, Amber, 540, 14, 340, 24);
+                    Text statLabel = Label(frame, stat, 13, Amber, 460, 12, 270, 24);
                     statLabel.alignment = TextAnchor.MiddleRight;
                 }
-                Text text = Label(frame, HextechLoc.CardDesc(card), 15, Ink, 74, 68, 810, 46);
+                if (owner != null && owner.CanReforgeCard(cid))
+                {
+                    string rLabel = chips > 0 ? HextechLoc.T("芯片重铸", "Free Reforge") : HextechLoc.T("重铸 300¢", "Reforge 300¢");
+                    Button rf = MakeButton(frame, "重铸_" + cid, rLabel, delegate { Dispatch(delegate { owner.OnReforgeCard(cid); }); }, Cyan);
+                    Place(rf.GetComponent<RectTransform>(), 742, 10, 112, 30);
+                }
+                Text text = Label(frame, HextechLoc.CardDesc(card), 15, Ink, 74, 68, 780, 46);
                 text.resizeTextForBestFit = true;
                 text.resizeTextMinSize = 12;
                 text.resizeTextMaxSize = 15;
@@ -690,66 +837,76 @@ namespace DeepSpaceHextech
 
         private void RenderSettings()
         {
-            Label(body, "经营增幅设置", 27, Cyan, 20, 8, 850, 45);
-            Label(body, "设置会直接保存。快捷键：" + owner.Settings.Hotkey.Value, 15, Muted, 22, 61, 850, 32);
-            Label(body, "触发周期", 21, Ink, 22, 128, 230, 38);
-            Label(body, "每隔几天获得新一轮三选一", 14, Muted, 23, 168, 420, 30);
+            Label(body, HextechLoc.T("强化符文设置", "Augment Settings"), 25, Cyan, 20, 6, 850, 38);
+            Label(body, HextechLoc.T("设置会自动保存。快捷键：", "Settings save automatically. Hotkey: ") + owner.Settings.Hotkey.Value, 14, Muted, 22, 48, 850, 26);
+            Label(body, HextechLoc.T("触发周期", "Offer Interval"), 19, Ink, 22, 92, 230, 32);
+            Label(body, HextechLoc.T("每隔几天获得新一轮三选一", "Days between Hextech offers"), 13, Muted, 23, 126, 420, 24);
             int interval = owner.Settings.TriggerIntervalDays.Value;
             for (int i = 5; i <= 7; i++)
             {
                 int value = i;
-                Button button = MakeButton(body, "周期_" + i, i + " 天", delegate
+                Button button = MakeButton(body, "周期_" + i, i + HextechLoc.T(" 天", " d"), delegate
                 {
                     owner.Settings.TriggerIntervalDays.Set(value);
                     panelFingerprint = null;
                     RefreshPanel();
                 }, interval == i ? Cyan : Muted);
-                Place(button.GetComponent<RectTransform>(), 470 + (i - 5) * 124, 136, 110, 44);
+                Place(button.GetComponent<RectTransform>(), 470 + (i - 5) * 124, 96, 110, 40);
             }
-            Label(body, "单局增幅上限", 21, Ink, 22, 235, 300, 38);
-            Label(body, "上位替代不额外占用格数", 14, Muted, 23, 275, 420, 30);
+            Label(body, HextechLoc.T("单局上限", "Max Per Run"), 19, Ink, 22, 178, 300, 32);
+            Label(body, HextechLoc.T("上位替代与混沌不额外占格", "Upgrades & Chaos ignore cap"), 13, Muted, 23, 212, 420, 24);
             int limit = owner.Settings.MaxAugments.Value;
             for (int i = 6; i <= 8; i++)
             {
                 int value = i;
-                Button button = MakeButton(body, "上限_" + i, i + " 个", delegate
+                Button button = MakeButton(body, "上限_" + i, i + HextechLoc.T(" 个", ""), delegate
                 {
                     owner.Settings.MaxAugments.Set(value);
                     panelFingerprint = null;
                     RefreshPanel();
                 }, limit == i ? Cyan : Muted);
-                Place(button.GetComponent<RectTransform>(), 470 + (i - 6) * 124, 243, 110, 44);
+                Place(button.GetComponent<RectTransform>(), 470 + (i - 6) * 124, 182, 110, 40);
             }
-            Label(body, "无限叠加", 21, Ink, 22, 342, 300, 38);
-            Label(body, "开启后，可继续获得超过上限的增幅", 14, Muted, 23, 382, 420, 30);
+            Label(body, HextechLoc.T("无限叠加", "Infinite Stacking"), 19, Ink, 22, 264, 300, 32);
+            Label(body, HextechLoc.T("开启后可突破单局上限继续抽取", "Allow augments beyond max limit"), 13, Muted, 23, 298, 420, 24);
             bool infinite = owner.Settings.AllowInfiniteAugments.Value;
-            Button toggle = MakeButton(body, "无限叠加开关", infinite ? "已开启  ●" : "已关闭  ○", delegate
+            Button toggle = MakeButton(body, "无限叠加开关", infinite ? HextechLoc.T("已开启  ●", "ON  ●") : HextechLoc.T("已关闭  ○", "OFF  ○"), delegate
             {
                 owner.Settings.AllowInfiniteAugments.Set(!owner.Settings.AllowInfiniteAugments.Value);
                 panelFingerprint = null;
                 RefreshPanel();
             }, infinite ? Cyan : Muted);
-            Place(toggle.GetComponent<RectTransform>(), 470, 351, 358, 44);
+            Place(toggle.GetComponent<RectTransform>(), 470, 268, 358, 40);
 
-            Label(body, "赛博音效与实时播报", 20, Ink, 22, 418, 320, 34);
+            Label(body, HextechLoc.T("开局空间站奇遇", "Day-1 Station Portals"), 19, Ink, 22, 344, 320, 32);
+            bool portalOn = owner.Settings.EnableOpeningPortal.Value;
+            Button portalBtn = MakeButton(body, "奇遇开关", portalOn ? HextechLoc.T("开局奇遇：开 ●", "Portals: ON ●") : HextechLoc.T("开局奇遇：关 ○", "Portals: OFF ○"), delegate
+            {
+                owner.Settings.EnableOpeningPortal.Set(!owner.Settings.EnableOpeningPortal.Value);
+                panelFingerprint = null;
+                RefreshPanel();
+            }, portalOn ? Cyan : Muted);
+            Place(portalBtn.GetComponent<RectTransform>(), 470, 344, 358, 40);
+
+            Label(body, HextechLoc.T("音效与实时播报", "SFX & Trigger Toasts"), 19, Ink, 22, 414, 320, 32);
             bool sfxOn = owner.Settings.EnableSoundEffects.Value;
-            Button sfxBtn = MakeButton(body, "音效开关", sfxOn ? "芯片音效：开 ●" : "芯片音效：关 ○", delegate
+            Button sfxBtn = MakeButton(body, "音效开关", sfxOn ? HextechLoc.T("音效：开 ●", "SFX: ON ●") : HextechLoc.T("音效：关 ○", "SFX: OFF ○"), delegate
             {
                 owner.Settings.EnableSoundEffects.Set(!owner.Settings.EnableSoundEffects.Value);
                 if (owner.Settings.EnableSoundEffects.Value) HextechAudio.Play(HextechSfx.CardSelect);
                 panelFingerprint = null;
                 RefreshPanel();
             }, sfxOn ? Cyan : Muted);
-            Place(sfxBtn.GetComponent<RectTransform>(), 470, 414, 174, 42);
+            Place(sfxBtn.GetComponent<RectTransform>(), 470, 412, 174, 40);
 
             bool toastOn = owner.Settings.EnableToastNotifications.Value;
-            Button toastBtn = MakeButton(body, "播报开关", toastOn ? "触发播报：开 ●" : "触发播报：关 ○", delegate
+            Button toastBtn = MakeButton(body, "播报开关", toastOn ? HextechLoc.T("播报：开 ●", "Toast: ON ●") : HextechLoc.T("播报：关 ○", "Toast: OFF ○"), delegate
             {
                 owner.Settings.EnableToastNotifications.Set(!owner.Settings.EnableToastNotifications.Value);
                 panelFingerprint = null;
                 RefreshPanel();
             }, toastOn ? Cyan : Muted);
-            Place(toastBtn.GetComponent<RectTransform>(), 654, 414, 174, 42);
+            Place(toastBtn.GetComponent<RectTransform>(), 654, 412, 174, 40);
         }
 
         private string GetPanelFingerprint(bool pandora)

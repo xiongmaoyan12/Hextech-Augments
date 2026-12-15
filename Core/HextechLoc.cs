@@ -6,7 +6,7 @@ using UnityEngine.Localization;
 namespace DeepSpaceHextech
 {
     /// <summary>
-    /// 中英文双语自动适配：自动跟随游戏当前语言（ModHelper.GetCurrentLocale）。
+    /// 中英文双语自动适配 + 全 43 张海克斯趣味旁白（Flavor Text）。
     /// </summary>
     internal static class HextechLoc
     {
@@ -30,51 +30,111 @@ namespace DeepSpaceHextech
             }
         }
 
-        public static string T(string zh, string en)
-        {
-            return IsChinese ? zh : en;
-        }
+        public static string T(string zh, string en) => IsChinese ? zh : en;
 
         private static readonly Dictionary<string, (string name, string cat, string desc)> EnCards =
             new Dictionary<string, (string, string, string)>
         {
-            { "silver_eagle_eye", ("Eagle Eye", "Appraisal", "Expands appraisal tolerance by 20%, making Perfect Appraisals easier to trigger.") },
-            { "silver_first_blood", ("First Blood", "Appraisal", "Your first customer each day yields +20% extra cash profit (capped at +250¢).") },
-            { "gold_master_haggler", ("Master Haggler", "Appraisal", "Boosts bargain success rate by +25% and reduces customer walk-out chance.") },
-            { "gold_appraisal_dividend", ("Appraisal Dividend", "Appraisal", "Perfect Appraisals grant +10% of the item's true value in bonus cash (cap 300¢).") },
+            { "silver_eagle_eye", ("Eagle Eye", "Appraisal", "Expands appraisal tolerance by 20%, making Perfect Appraisals easier.") },
+            { "silver_first_blood", ("First Blood", "Appraisal", "Your first customer each day yields +20% extra profit (cap +250¢).") },
+            { "gold_master_haggler", ("Master Haggler", "Appraisal", "Boosts bargain success by +25% and reduces customer walk-out chance.") },
+            { "gold_appraisal_dividend", ("Appraisal Dividend", "Appraisal", "Perfect Appraisals grant +10% item value in bonus cash (cap 300¢).") },
             { "prismatic_all_seeing_eye", ("All-Seeing Eye", "Appraisal", "Reveals true value & label authenticity on tooltips. Upkeep: 30 + 5% rent/day.") },
 
             { "silver_wipe_prints", ("Wipe Prints", "Black Market", "Reduces crime evidence gained from illicit deals by 25%.") },
             { "gold_counterfeit_master", ("Counterfeit Master", "Black Market", "Relabeled items are 60% less likely to be caught and sell for +20% more.") },
             { "gold_informant_tip", ("Informant Tip", "Black Market", "Warns you 1 day in advance before Security dispatches an inspection officer.") },
-            { "prismatic_station_godfather", ("Station Godfather", "Black Market", "Crime no longer triggers fines; Black Market buyers pay up to +40% more based on crime (Security rep drops).") },
+            { "prismatic_station_godfather", ("Station Godfather", "Black Market", "Crime no longer triggers fines; Black Market buyers pay up to +40% more (Security rep drops).") },
 
             { "silver_eco_retrofit", ("Eco Retrofit", "Industry", "Reduces daily power and janitorial service costs by 25%.") },
             { "gold_super_shelf", ("Super Shelf", "Industry", "Increases vending machine nightly sale chance by +25%.") },
-            { "gold_industrial_overclock", ("Industrial Overclock", "Industry", "Machines have a 35% chance for bonus progress and 25% chance for double output.") },
-            { "gold_arms_dealer", ("Arms Dealer", "Industry", "Guns & ammo sell for +15% more, with a 15% chance to save materials when crafting.") },
+            { "gold_industrial_overclock", ("Industrial Overclock", "Industry", "Machines have 35% chance for bonus progress and 25% chance for double output.") },
+            { "gold_arms_dealer", ("Arms Dealer", "Industry", "Guns & ammo sell for +15% more, with 15% chance to save crafting materials.") },
             { "prismatic_automation_empire", ("Automation Empire", "Industry", "Automatically collects finished machine outputs into storage each night safely.") },
 
             { "silver_smooth_talker", ("Smooth Talker", "Factions", "Increases all positive faction reputation gains by +25%.") },
-            { "silver_cyber_grid", ("Cyber Grid", "Factions", "Cuts nightly insurance cost by 50% (auto-excluded if you start with Alert perk).") },
-            { "gold_vip_client", ("VIP Clientele", "Factions", "Guarantees at least 1 wealthy/high-tier customer visits your shop each day.") },
+            { "silver_cyber_grid", ("Cyber Grid", "Factions", "Cuts nightly insurance cost by 50% (auto-excluded with Alert perk).") },
+            { "gold_vip_client", ("VIP Clientele", "Factions", "Guarantees at least 1 wealthy/high-tier customer visits each day.") },
             { "prismatic_tycoon", ("Station Tycoon", "Factions", "Each high-reputation faction pays daily dividends (up to 250¢/day).") },
 
-            { "gold_compound_interest", ("Compound Interest", "Economy", "Earn 3% daily interest on your current cash balance (capped at 300¢/day).") },
+            { "gold_compound_interest", ("Compound Interest", "Economy", "Earn 3% daily interest on your current cash balance (cap 300¢/day).") },
             { "gold_landlord_bane", ("Landlord's Bane", "Economy", "Instantly refunds 40% of current rent and halves the next rent increase.") },
             { "prismatic_all_in", ("All-In Gamble", "Economy", "Gain 1.5x rent cash (500–5000¢) + 2 rare items, but pay mandatory doubled protection for 5 days.") },
-            { "prismatic_pandora_pawn", ("Pandora's Pawn", "Economy", "Unlocks a native 4x3 drag-and-drop cabinet. Mutates 1 item every night: 20% Jackpot / 50% Gain / 20% Loss / 10% Scrap.") },
-            { "prismatic_prism_ticket", ("Prismatic Ticket", "Economy", "+1 free card reroll per offer, and paid rerolls have a 45% chance to be free.") },
+            { "prismatic_pandora_pawn", ("Pandora's Pawn", "Economy", "Unlocks a native 4x3 drag-and-drop cabinet. Mutates 1 item nightly: 20% Jackpot / 50% Gain / 20% Loss / 10% Scrap.") },
+            { "prismatic_prism_ticket", ("Prismatic Ticket", "Economy", "+1 free card reroll per offer; paid rerolls have 45% chance to be free.") },
             { "prismatic_black_friday", ("Black Friday", "Economy", "Every Friday: 100% vending sale rate & extra customers, with a 10% storewide discount.") },
 
             { "silver_scavenger_1", ("Scavenger I", "Scavenging", "Gain +3% to +8% random daily scavenging bonus luck (announced each morning).") },
             { "gold_scavenger_2", ("Scavenger II", "Scavenging", "Gain +8% to +18% random daily scavenging bonus luck (upgrades Scavenger I).") },
-            { "gold_scrap_alchemy", ("Scrap Alchemy", "Scavenging", "Salvaging scrap yields +40% bonus value in cash (capped at +220¢).") },
-            { "prismatic_scavenger_3", ("Scavenger III", "Scavenging", "Gain +15% to +30% daily luck plus 1 guaranteed bonus rare loot per day (upgrades I/II).") },
+            { "gold_scrap_alchemy", ("Scrap Alchemy", "Scavenging", "Salvaging scrap yields +40% bonus value in cash (cap +220¢).") },
+            { "prismatic_scavenger_3", ("Scavenger III", "Scavenging", "Gain +15% to +30% daily luck plus 1 guaranteed bonus rare loot per day.") },
 
             { "gold_gene_mutator", ("Gene Mutator", "Industry", "Animals & aquaculture recover extra health and gain bonus value each night.") },
             { "prismatic_cyber_overdraft", ("Credit Overdraft", "Economy", "Spend down to -2,000¢ without running out of cash (5% daily interest while negative).") },
-            { "prismatic_mirror_cloner", ("Mirror Cloner", "Economy", "Clones a random owned Silver or Gold augment, boosting its core effect to 1.75x!") }
+            { "prismatic_mirror_cloner", ("Mirror Cloner", "Economy", "Clones a random owned Silver or Gold augment, boosting its core effect to 1.75x!") },
+
+            { "silver_handy_refurbish", ("Handy Refurbish", "Gunsmith", "+25% gun refurbishment/repair success rate with extra post-repair value.") },
+            { "gold_gunsmith_artisan", ("Gunsmith Artisan", "Gunsmith", "Gun orders and custom gun sales grant +20% bonus bounty (cap +350¢).") },
+            { "gold_ammo_magician", ("Ammo Magician", "Gunsmith", "35% lower chance for customers to expose mixed/short ammo boxes; full boxes sell +15%.") },
+            { "prismatic_lord_of_war", ("Lord of War", "Gunsmith", "25% chance to gain bonus ammo or gun parts when selling guns/ammo; better disassembly.") },
+
+            { "prismatic_transmute_chaos", ("Transmute: Chaos", "Economy", "Instantly gain 2 completely random other augments (ignores cap, pure chaos!).") },
+            { "prismatic_jeweled_gauntlet", ("Jeweled Gauntlet", "Appraisal", "25% chance for any trade profit to CRIT for 1.5x profit (bonus capped at +400¢).") },
+            { "prismatic_ominous_pact", ("Ominous Pact", "Economy", "Lower cash grants up to +35% trade profit & bargain boost; free power below 200¢.") },
+            { "gold_contract_killer", ("Contract Killer", "Factions", "Marks 1 random faction each day; trades with them grant +25% bounty (cap +200¢).") },
+            { "prismatic_fortune_anvil", ("Fortune Anvil", "Economy", "Grants a Hextech Stat Anvil now and every 3 days for permanent shop buffs (max 10).") },
+
+            { "prismatic_devil_pawn", ("Devil's Ticket", "Economy", "Immediately trigger an extra Hextech 3-card offer! Cost: +15% permanent weekly rent.") },
+            { "prismatic_mad_scientist", ("Mad Scientist", "Industry", "Each night, active machines have 40% chance to finish instantly, but 10% chance to break.") },
+            { "silver_hextech_collector", ("Hextech Collector", "Economy", "Gain 1 Hextech Reroll Coin now and 1 more every 5 days.") }
+        };
+
+        private static readonly Dictionary<string, (string zh, string en)> Flavors =
+            new Dictionary<string, (string, string)>
+        {
+            { "silver_eagle_eye", ("“别眨眼，假货的漆面在日光灯下会发虚。”", "\"Don't blink—cheap paint sweats under fluorescent light.\"") },
+            { "silver_first_blood", ("“今天第一位推门进来的，注定要为整天开个好头。”", "\"First one through the shutter always sets the tone.\"") },
+            { "gold_master_haggler", ("“报价砍一半不是为了成交，是为了看他表情。”", "\"Half-price isn't an offer—it's a diagnostic test.\"") },
+            { "gold_appraisal_dividend", ("“行家一出手，连收银机都会多吐两枚钢镚。”", "\"Even the register tips its hat to a true appraiser.\"") },
+            { "prismatic_all_seeing_eye", ("“看得太清的代价，就是每天得给义眼交电费。”", "\"Clarity isn't free—especially at 240 volts.\"") },
+            { "silver_wipe_prints", ("“酒精棉片比律师便宜多了。”", "\"Alcohol wipes are way cheaper than a lawyer.\"") },
+            { "gold_counterfeit_master", ("“贴标机一响，塑料也能卖出古董价。”", "\"One label click separates junk from heritage.\"") },
+            { "gold_informant_tip", ("“治安部里总有人比你更缺钱。”", "\"Someone in Security always needs rent money more than you.\"") },
+            { "prismatic_station_godfather", ("“罚单？那是给不懂规矩的小角色准备的。”", "\"Fines are for amateurs who don't know the station.\"") },
+            { "silver_eco_retrofit", ("“把线路绕过电表，空间站永远不会发现。”", "\"Bypass the meter—the station won't miss a few watts.\"") },
+            { "gold_super_shelf", ("“灯光打得够亮，连隔夜罐头都像奢侈品。”", "\"Good lighting makes expired rations look gourmet.\"") },
+            { "gold_industrial_overclock", ("“安全手册上写着禁止超频，但我把那页撕了。”", "\"The manual forbade overclocking, so I tore that page out.\"") },
+            { "gold_arms_dealer", ("“顾客从不嫌子弹便宜，除非它打不响。”", "\"Nobody complains about cheap ammo—unless it clicks.\"") },
+            { "prismatic_automation_empire", ("“真正的老板只负责数钱，搬货交给传送带。”", "\"Real bosses count credits; conveyors do the lifting.\"") },
+            { "silver_smooth_talker", ("“见人说人话，见黑帮说黑话。”", "\"Speak guild to guilds, and street to the street.\"") },
+            { "silver_cyber_grid", ("“高压电丝比祈祷更能挡住夜里的撬棍。”", "\"High voltage beats prayers against midnight crowbars.\"") },
+            { "gold_vip_client", ("“上层舱的大人物总有些不能走明面的藏品。”", "\"Upper-deck elites always have things they can't insure.\"") },
+            { "prismatic_tycoon", ("“当所有派系都欠你人情，房租只是个数字。”", "\"When every faction owes you, rent is just trivia.\"") },
+            { "gold_compound_interest", ("“钱生钱的速度，比老鼠繁殖还让人安心。”", "\"Compounding credits breed faster than station rats.\"") },
+            { "gold_landlord_bane", ("“合同第 17 条附注：房东涨价需提前七百年书面通知。”", "\"Clause 17: rent hikes require 700 years' written notice.\"") },
+            { "prismatic_all_in", ("“房东敲门的声音，听起来像不像发财的前奏？”", "\"Doesn't the landlord's knock sound like opportunity?\"") },
+            { "prismatic_pandora_pawn", ("“塞进去一只老鼠，明早说不定吐出半个空间站——或者一坨废铁。”", "\"Drop in a rat—tomorrow it's either gold or scrap.\"") },
+            { "prismatic_prism_ticket", ("“命运的转盘今天由你按暂停键。”", "\"Today, you hold the brake on the wheel of fate.\"") },
+            { "prismatic_black_friday", ("“九折清仓！不买血亏！反正进货价我也忘了！”", "\"10% off everything! Don't ask what I paid for it!\"") },
+            { "silver_scavenger_1", ("“别人的垃圾，是我的第一桶金。”", "\"One spacer's trash is my rent money.\"") },
+            { "gold_scavenger_2", ("“翻垃圾的最高境界，是闭着眼摸出铜线。”", "\"True scavs can spot copper wire in pitch darkness.\"") },
+            { "gold_scrap_alchemy", ("“只要炉温够高，废铁也能炼出利润。”", "\"At high enough heat, even rust turns into credits.\"") },
+            { "prismatic_scavenger_3", ("“废土从不亏待真正懂行的人。”", "\"The scrapyard always rewards its regulars.\"") },
+            { "gold_gene_mutator", ("“放心，它们发光只是因为营养太充足了。”", "\"Relax—they only glow because they're well-fed.\"") },
+            { "prismatic_cyber_overdraft", ("“只要明天能赚回来，今天的负数就不算欠债。”", "\"It's not debt if tomorrow covers the tab.\"") },
+            { "prismatic_mirror_cloner", ("“一个好点子值得复制粘贴两次。”", "\"A good idea is always worth copy-pasting twice.\"") },
+            { "silver_handy_refurbish", ("“只要胶带缠得够紧，治安官就看不出这是垃圾堆捡的。”", "\"With enough duct tape, even Security can't tell.\"") },
+            { "gold_gunsmith_artisan", ("“顾客要的是一根能打响的铁管，你给他的是一门艺术品。”", "\"They asked for a pipe that shoots; you built art.\"") },
+            { "gold_ammo_magician", ("“一盒二十发，上面十发真家伙，下面十发凭信念。”", "\"Twenty rounds: ten real, ten powered by pure faith.\"") },
+            { "prismatic_lord_of_war", ("“和平年代卖水，动荡年代卖弹壳——好消息，空间站从没和平过。”", "\"Sell water in peace, brass in war—good news, peace is rare.\"") },
+            { "prismatic_transmute_chaos", ("“别问，问就是海克斯科技不可控的副作用。”", "\"Don't ask—just embrace uncontrolled Hextech side effects.\"") },
+            { "prismatic_jeweled_gauntlet", ("“谁说只有技能才能暴击？你的收银机也可以。”", "\"Who said only spells can crit? Your register can too.\"") },
+            { "prismatic_ominous_pact", ("“口袋里只剩十块钱的时候，你的眼神连黑帮老大都不敢直视。”", "\"With ten credits left, even cartel bosses look away.\"") },
+            { "gold_contract_killer", ("“今天谁给钱多，谁就是空间站最尊贵的客人。”", "\"Whoever pays best today is our most honored guest.\"") },
+            { "prismatic_fortune_anvil", ("“铁砧一响，黄金万两——前提是别砸到自己脚。”", "\"Strike the anvil, mint the gold—mind your toes.\"") },
+            { "prismatic_devil_pawn", ("“签字的时候别看小字，看就行运。”", "\"Don't read the fine print—just sign and roll.\"") },
+            { "prismatic_mad_scientist", ("“冒烟说明功率够足，着火说明效率达标。”", "\"Smoke means power; sparks mean peak efficiency.\"") },
+            { "silver_hextech_collector", ("“别人囤水囤子弹，你囤命运的筹码。”", "\"Others hoard water and ammo; you hoard fate itself.\"") }
         };
 
         public static string CardName(HextechCard c)
@@ -96,6 +156,13 @@ namespace DeepSpaceHextech
             if (c == null) return string.Empty;
             if (!IsChinese && EnCards.TryGetValue(c.Id, out var en)) return en.desc;
             return c.Description;
+        }
+
+        public static string CardFlavor(HextechCard c)
+        {
+            if (c == null) return string.Empty;
+            if (Flavors.TryGetValue(c.Id, out var fl)) return IsChinese ? fl.zh : fl.en;
+            return string.Empty;
         }
 
         public static string SynergyName(SynergyInfo s)

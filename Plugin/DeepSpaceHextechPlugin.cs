@@ -17,13 +17,15 @@ namespace DeepSpaceHextech
 
         public void Init(ModManifest manifest)
         {
-            HextechLog.Info("Hextech Augments v1.0.0 initialized.");
+            HextechItems.RegisterHooks();
+            HextechLog.Info("Hextech Augments v1.1.0 initialized.");
         }
 
         public void OnEnable()
         {
             try
             {
+                HextechItems.RegisterHooks();
                 if (hostObject != null) return;
                 hostObject = new GameObject("DeepSpaceHextech.Host");
                 UnityEngine.Object.DontDestroyOnLoad(hostObject);
@@ -40,6 +42,7 @@ namespace DeepSpaceHextech
         {
             try
             {
+                HextechItems.UnregisterHooks();
                 if (hostObject != null)
                 {
                     UnityEngine.Object.Destroy(hostObject);
@@ -59,6 +62,8 @@ namespace DeepSpaceHextech
         private Harmony harmony;
         private float offerReadyAt;
         private bool offerQueued;
+        private bool portalQueued;
+        private string pendingReforgeTargetId;
 
         public HextechSettings Settings { get; private set; }
         public static DeepSpaceHextechPlugin Instance { get; private set; }
@@ -111,12 +116,27 @@ namespace DeepSpaceHextech
                 {
                     HextechState state = EnsureState();
                     int day = CurrentDay();
-                    if (state != null && !state.OfferOpen && !offerQueued && CanOffer(day, state))
+                    if (state != null && !state.PortalChosen && day == 1 && state.SelectedIds.Count == 0 && !portalQueued)
+                    {
+                        if (Settings.EnableOpeningPortal.Value)
+                        {
+                            portalQueued = true;
+                            offerReadyAt = Time.unscaledTime + 0.7f;
+                        }
+                        else
+                        {
+                            state.PortalChosen = true;
+                            state.PortalId = "portal_standard";
+                            state.Save();
+                        }
+                    }
+                    else if (state != null && state.PortalChosen && !state.OfferOpen && !offerQueued && CanOffer(day, state))
                     {
                         OpenNewOffer(state, day);
                         QueueOffer(0.8f);
                     }
                 }
+                TryOpenQueuedPortal();
                 TryOpenQueuedOffer();
             }
             catch (Exception ex) { HextechLog.Error("Update failed safely.", ex); }
@@ -242,14 +262,68 @@ namespace DeepSpaceHextech
 
                 List<SynergyInfo> beforeSynergies = HextechSynergy.GetActiveSynergies(state);
 
-                if (replacementIndex >= 0) state.SelectedIds.RemoveAt(replacementIndex);
+                bool isReforge = !string.IsNullOrEmpty(pendingReforgeTargetId);
+                if (isReforge)
+                {
+                    state.SelectedIds.Remove(pendingReforgeTargetId);
+                    pendingReforgeTargetId = null;
+                }
+                else if (replacementIndex >= 0) state.SelectedIds.RemoveAt(replacementIndex);
                 state.SelectedIds.Add(id);
                 state.OfferOpen = false;
                 state.OfferIds.Clear();
                 state.OfferFreeRefreshes.Clear();
                 state.FirstOfferPending = false;
                 int day = CurrentDay();
-                state.NextOfferDay = day + Mathf.Clamp(Settings.TriggerIntervalDays.Value, 5, 7);
+                if (!isReforge)
+                {
+                    state.OffersCompletedCount++;
+                    state.NextOfferDay = day + Mathf.Clamp(Settings.TriggerIntervalDays.Value, 5, 7);
+                }
+
+                // [彩] 质变：混沌 — 全池纯随机直接获得 2 张其他海克斯（不占上限）
+                if (id == "prismatic_transmute_chaos")
+                {
+                    List<HextechCard> chaosPool = GetAvailable(null, new HashSet<string>(state.SelectedIds));
+                    Shuffle(chaosPool);
+                    int granted = 0;
+                    for (int k = 0; k < chaosPool.Count && granted < 2; k++)
+                    {
+                        HextechCard bonusCard = chaosPool[k];
+                        if (bonusCard.Id == "prismatic_transmute_chaos" || bonusCard.Id == "prismatic_devil_pawn") continue;
+                        state.SelectedIds.Add(bonusCard.Id);
+                        HextechEffects.OnCardChosen(bonusCard, state, day);
+                        granted++;
+                        if (HextechUI.Instance != null)
+                            HextechUI.Instance.ShowToast(HextechLoc.T("质变：混沌！", "Transmute: Chaos!"),
+                                HextechLoc.T($"随机获得：{HextechLoc.CardName(bonusCard)}", $"Randomly gained: {HextechLoc.CardName(bonusCard)}"),
+                                new Color(0.77f, 0.48f, 0.98f));
+                    }
+                    state.RecordStat("prismatic_transmute_chaos", 0);
+                }
+
+                // [彩] 恶魔当票 — 立刻额外触发 1 次三选一，房租永久 +15%
+                bool triggerExtraOffer = false;
+                if (id == "prismatic_devil_pawn")
+                {
+                    state.DevilPawnStacks++;
+                    if (PlayerStore.HasInstance)
+                        PlayerStore.Instance.rentValue = Mathf.RoundToInt(PlayerStore.Instance.rentValue * 1.15f);
+                    state.RecordStat("prismatic_devil_pawn", 0);
+                    triggerExtraOffer = true;
+                }
+
+                // [彩] 财运锻造器 / [银] 海克斯收藏家：选中时立即赠送首件专属道具
+                if (id == "prismatic_fortune_anvil")
+                {
+                    state.LastAnvilGiftDay = day;
+                    HextechItems.SpawnToShop(HextechItems.StatAnvil);
+                }
+                else if (id == "silver_hextech_collector")
+                {
+                    state.LastCollectorGiftDay = day;
+                    HextechItems.SpawnToShop(HextechItems.RerollCoin);
+                }
 
                 // [彩] 镜像复制器：随机复制 1 个当前已拥有的白银或黄金海克斯
                 if (id == "prismatic_mirror_cloner")
@@ -293,6 +367,11 @@ namespace DeepSpaceHextech
                     HextechUI.Instance.CloseOffer();
                     HextechUI.Instance.RefreshPanel();
                 }
+                if (triggerExtraOffer)
+                {
+                    OpenNewOffer(state, day);
+                    QueueOffer(0.35f);
+                }
             }
             catch (Exception ex) { HextechLog.Error("Card selection failed safely.", ex); }
         }
@@ -316,6 +395,13 @@ namespace DeepSpaceHextech
                 if (candidates.Count == 0) return;
 
                 if (free > 0) state.OfferFreeRefreshes[index] = free - 1;
+                else if (HextechItems.ConsumeOwnedItem(HextechItems.RerollCoin))
+                {
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(HextechLoc.T("海克斯刷新币", "Hextech Reroll Coin"),
+                            HextechLoc.T("自动消耗 1 枚刷新币，本次刷新免费！", "Consumed 1 Reroll Coin for a free reroll!"),
+                            new Color(0.78f, 0.67f, 0.43f));
+                }
                 else
                 {
                     PlayerStore store = PlayerStore.Instance;
@@ -425,16 +511,191 @@ namespace DeepSpaceHextech
 
         private HextechQuality RollQuality(int day, List<HextechCard> eligible)
         {
+            HextechState state = HextechState.Current;
+            // [奇遇] 棱彩狂潮：第 1 次与第 3 次海克斯必出棱彩！
+            if (state != null && state.PortalId == "portal_prismatic_party" &&
+                (state.OffersCompletedCount == 0 || state.OffersCompletedCount == 2) &&
+                eligible.Any(delegate(HextechCard c) { return c.Quality == HextechQuality.Prismatic; }))
+            {
+                return HextechQuality.Prismatic;
+            }
+
             int progress = Mathf.Max(0, day - 1);
-            int silver = Mathf.Clamp(70 - progress * 2, 20, 70);
+            int silver = (state != null && state.PortalId == "portal_golden_age") ? 0 : Mathf.Clamp(70 - progress * 2, 20, 70);
             int prismatic = Mathf.Clamp(5 + progress, 5, 45);
-            int gold = 100 - silver - prismatic;
+            int gold = Math.Max(0, 100 - silver - prismatic);
             int roll = UnityEngine.Random.Range(0, 100);
             HextechQuality selected = roll < silver ? HextechQuality.Silver :
                 roll < silver + gold ? HextechQuality.Gold : HextechQuality.Prismatic;
             if (eligible.Any(delegate(HextechCard c) { return c.Quality == selected; })) return selected;
             List<HextechQuality> available = eligible.Select(delegate(HextechCard c) { return c.Quality; }).Distinct().ToList();
             return available[UnityEngine.Random.Range(0, available.Count)];
+        }
+
+        private void TryOpenQueuedPortal()
+        {
+            if (!portalQueued || Time.unscaledTime < offerReadyAt || HextechUI.Instance == null) return;
+            StartOfDayUIManager morning = StartOfDayUIManager.Instance;
+            if (morning != null && morning.UIPanel != null && morning.UIPanel.activeInHierarchy) return;
+            portalQueued = false;
+            HextechUI.Instance.ShowPortalOffer(PortalCatalog.RollThree());
+            HextechAudio.Play(HextechSfx.OfferOpen);
+        }
+
+        public void OnChoosePortal(string portalId)
+        {
+            try
+            {
+                HextechState state = EnsureState();
+                if (state == null) return;
+                HextechPortal portal = PortalCatalog.Get(portalId);
+                state.PortalId = portal.Id;
+                state.PortalChosen = true;
+                state.Save();
+                HextechAudio.Play(HextechSfx.CardSelect);
+                if (HextechUI.Instance != null)
+                {
+                    HextechUI.Instance.CloseOffer();
+                    HextechUI.Instance.ShowToast(HextechLoc.T("空间站奇遇已生效", "Station Portal Active"),
+                        portal.Name, portal.Accent);
+                }
+                int day = CurrentDay();
+                if (!state.OfferOpen && CanOffer(day, state))
+                {
+                    OpenNewOffer(state, day);
+                    QueueOffer(0.35f);
+                }
+            }
+            catch (Exception ex) { HextechLog.Error("OnChoosePortal failed.", ex); }
+        }
+
+        public bool CanReforgeCard(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            // 一次性即时兑现类海克斯不可重铸，防白嫖
+            if (id == "prismatic_all_in" || id == "prismatic_mirror_cloner" || id == "gold_landlord_bane"
+                || id == "prismatic_transmute_chaos" || id == "prismatic_devil_pawn") return false;
+            HextechState state = HextechState.Current;
+            if (state == null || !state.Has(id) || state.OfferOpen) return false;
+            if (HextechItems.CountOwnedItem(HextechItems.ReforgeChip) > 0) return true;
+            return state.ReforgesLeft > 0 && PlayerStore.HasInstance && PlayerStore.Instance.CanPay(300);
+        }
+
+        public void OnReforgeCard(string id)
+        {
+            try
+            {
+                HextechState state = EnsureState();
+                HextechCard oldCard = AugmentCatalog.Get(id);
+                if (state == null || oldCard == null || !CanReforgeCard(id)) return;
+
+                bool usedChip = HextechItems.ConsumeOwnedItem(HextechItems.ReforgeChip);
+                if (!usedChip)
+                {
+                    if (state.ReforgesLeft <= 0 || !PlayerStore.HasInstance || !PlayerStore.Instance.CanPay(300)) return;
+                    PlayerStore.Instance.playerCash -= 300;
+                    state.ReforgesLeft--;
+                }
+
+                HashSet<string> excluded = new HashSet<string>(state.SelectedIds);
+                List<HextechCard> pool = GetAvailable(oldCard.Quality, excluded);
+                pool.RemoveAll(delegate(HextechCard c) { return HextechBalanceConfig.Current.IsDisabled(c.Id); });
+                if (pool.Count == 0) pool = GetAvailable(null, excluded);
+                if (pool.Count == 0) return;
+                Shuffle(pool);
+                List<HextechCard> pick = pool.Take(Math.Min(3, pool.Count)).ToList();
+
+                pendingReforgeTargetId = id;
+                state.OfferIds.Clear();
+                state.OfferFreeRefreshes.Clear();
+                for (int i = 0; i < pick.Count; i++)
+                {
+                    state.OfferIds.Add(pick[i].Id);
+                    state.OfferFreeRefreshes.Add(0);
+                }
+                state.OfferOpen = true;
+                state.Save();
+                HextechAudio.Play(HextechSfx.CardRefresh);
+                if (HextechUI.Instance != null) HextechUI.Instance.ShowOffer(pick);
+            }
+            catch (Exception ex) { HextechLog.Error("OnReforgeCard failed.", ex); }
+        }
+
+        public void UsePardonPass()
+        {
+            try
+            {
+                if (!PlayerStore.HasInstance || !HextechItems.ConsumeOwnedItem(HextechItems.PardonPass)) return;
+                SecData sec = PlayerStore.Instance.secData;
+                if (sec != null && sec.crimeAmount != null)
+                {
+                    for (int i = 0; i < sec.crimeAmount.Count; i++)
+                        sec.crimeAmount[i] = Mathf.Max(0, sec.crimeAmount[i] / 2);
+                }
+                HextechAudio.Play(HextechSfx.CardSelect);
+                if (HextechUI.Instance != null)
+                {
+                    HextechUI.Instance.ShowToast(HextechLoc.T("黑市豁免令生效", "Pardon Pass Used"),
+                        HextechLoc.T("已抹除 50% 当前犯罪证据！", "Erased 50% of current crime evidence!"),
+                        new Color(0.92f, 0.78f, 0.45f));
+                    HextechUI.Instance.RefreshPanel();
+                }
+            }
+            catch (Exception ex) { HextechLog.Error("UsePardonPass failed.", ex); }
+        }
+
+        public void UseStatAnvil()
+        {
+            try
+            {
+                HextechState state = EnsureState();
+                if (state == null || state.AnvilStacks >= 10 || !HextechItems.ConsumeOwnedItem(HextechItems.StatAnvil)) return;
+                state.AnvilStacks++;
+                int roll = UnityEngine.Random.Range(0, 4);
+                string msg;
+                if (roll == 0) { state.AnvilSaleBonus += 0.03f; msg = HextechLoc.T("永久货架成交率 +3%", "Permanent Vending Sale +3%"); }
+                else if (roll == 1) { state.AnvilBargainBonus += 2; msg = HextechLoc.T("永久砍价成功率 +2%", "Permanent Bargain +2%"); }
+                else if (roll == 2) { state.AnvilPowerReduction += 0.03f; msg = HextechLoc.T("永久电费减免 +3%", "Permanent Power Discount +3%"); }
+                else { state.AnvilScavLuckBonus += 2; state.ScavengerLuck = Mathf.Min(35, state.ScavengerLuck + 2); msg = HextechLoc.T("永久拾荒运势 +2%", "Permanent Scav Luck +2%"); }
+                state.Save();
+                HextechAudio.Play(HextechSfx.SynergyActivate);
+                if (HextechUI.Instance != null)
+                {
+                    HextechUI.Instance.ShowToast(HextechLoc.T($"锻造成功 ({state.AnvilStacks}/10)", $"Anvil Forged ({state.AnvilStacks}/10)"),
+                        msg, new Color(0.77f, 0.48f, 0.98f));
+                    HextechUI.Instance.RefreshPanel();
+                }
+            }
+            catch (Exception ex) { HextechLog.Error("UseStatAnvil failed.", ex); }
+        }
+
+        public void UsePrismCube()
+        {
+            try
+            {
+                if (!PlayerStore.HasInstance || !HextechItems.ConsumeOwnedItem(HextechItems.PrismCube)) return;
+                HextechAudio.Play(HextechSfx.PandoraJackpot);
+                if (UnityEngine.Random.value < 0.55f)
+                {
+                    GameItem relic = HextechItems.SpawnRandomRelicToShop();
+                    string rName = relic != null ? relic.GetDisplayName(true) : "Relic";
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(HextechLoc.T("棱彩盲盒开启！", "Prismatic Cube Opened!"),
+                            HextechLoc.T($"开出稀世藏品：{rName}！", $"Found Rare Relic: {rName}!"),
+                            new Color(0.77f, 0.48f, 0.98f));
+                }
+                else
+                {
+                    int cash = UnityEngine.Random.Range(350, 751);
+                    PlayerStore.Instance.playerCash += cash;
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(HextechLoc.T("棱彩盲盒开启！", "Prismatic Cube Opened!"),
+                            HextechLoc.T($"爆出巨额信用点 +{cash}¢！", $"Jackpot Cash +{cash}¢!"),
+                            new Color(0.92f, 0.78f, 0.45f));
+                }
+                if (HextechUI.Instance != null) HextechUI.Instance.RefreshPanel();
+            }
+            catch (Exception ex) { HextechLog.Error("UsePrismCube failed.", ex); }
         }
 
         private static List<HextechCard> GetAvailable(HextechQuality? quality, HashSet<string> excluded)

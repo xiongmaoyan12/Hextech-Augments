@@ -46,6 +46,23 @@ namespace DeepSpaceHextech
         public string MirroredAugmentId = string.Empty;
         public List<AugmentStatEntry> Stats = new List<AugmentStatEntry>();
 
+        // v1.1.0 新增：空间站奇遇 / 海克斯重铸 / 锻造器小属性 / 契约杀手悬赏 / 周期道具
+        public string PortalId = "portal_standard";
+        public bool PortalChosen;
+        public int OffersCompletedCount;
+        public int ReforgesLeft = 1;
+        public int AnvilStacks;
+        public float AnvilSaleBonus;
+        public int AnvilBargainBonus;
+        public float AnvilPowerReduction;
+        public int AnvilScavLuckBonus;
+        public string BountyFactionId = string.Empty;
+        public int BountyDay = -1;
+        public int LastCollectorGiftDay = -1;
+        public int LastAnvilGiftDay = -1;
+        public bool DevilPawnRentApplied;
+        public int DevilPawnStacks;
+
         public static void Load(PlayerStore store, bool reset)
         {
             try
@@ -139,6 +156,13 @@ namespace DeepSpaceHextech
             if (PandoraItemJson == null) PandoraItemJson = string.Empty;
             if (PandoraLog == null) PandoraLog = string.Empty;
             if (MirroredAugmentId == null) MirroredAugmentId = string.Empty;
+            if (string.IsNullOrEmpty(PortalId)) PortalId = "portal_standard";
+            if (BountyFactionId == null) BountyFactionId = string.Empty;
+            if (ReforgesLeft < 0) ReforgesLeft = 0;
+            if (AnvilStacks < 0) AnvilStacks = 0;
+            if (AnvilStacks > 10) AnvilStacks = 10;
+            // v1.0.0 老存档无缝升级：如果已有选卡则默认不再重复弹开局奇遇
+            if (SelectedIds.Count > 0 && !PortalChosen) PortalChosen = true;
         }
     }
 
