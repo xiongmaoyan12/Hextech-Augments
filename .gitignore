@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.log
+workshop_content/
+workshop.vdf
+tools/steamcmd/

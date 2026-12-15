@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModManifest>
+  <ID>deepspace.hextech</ID>
+  <Name>Hextech Augments (海克斯强化符文)</Name>
+  <Author>汐</Author>
+  <ModVersion>1.0.0</ModVersion>
+  <Description>Add 31 LOL-style Hextech Augments, 5 Synergies, and a native 4x3 Pandora's Pawn Cabinet to Probably Stolen! 为《深空当铺：可能是偷的》新增 31 个 LOL 风格海克斯强化符文、5 大流派羁绊与原生 4×3 潘多拉突变物品柜！</Description>
+  <GameVersions>
+    <Version>1.0</Version>
+    <Version>1.0.1.5</Version>
+  </GameVersions>
+  <Prerequisites />
+  <Assemblies>
+    <Assembly>DeepSpaceHextech.dll</Assembly>
+  </Assemblies>
+  <Capabilities />
+</ModManifest>

@@ -1,0 +1,1219 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace DeepSpaceHextech
+{
+    /// <summary>Owns only the Hextech overlay; gameplay and item custody remain with the plugin.</summary>
+    public sealed class HextechUI : MonoBehaviour
+    {
+        public static HextechUI Instance;
+
+        // Optional data/action bindings let the overlay show game state without owning it.
+        public Func<IList<HextechCard>> SelectedCardsProvider;
+        public Func<string> StatusProvider;
+        public Func<bool> PandoraUnlockedProvider;
+        public Func<string> PandoraStatusProvider;
+        public Func<IList<GameItem>> PandoraItemsProvider;
+        public Action PandoraDepositRequested;
+        public Action<GameItem> PandoraDepositItemRequested;
+        public Action PandoraWithdrawRequested;
+
+        private DeepSpaceHextechPlugin owner;
+        private Canvas canvas;
+        private CanvasScaler scaler;
+        private RectTransform canvasRect;
+        private RectTransform mainPanel;
+        private RectTransform offerPanel;
+        private RectTransform backdrop;
+        private RectTransform body;
+        private RectTransform floatingButton;
+        private Text statusText;
+        private Font font;
+        private bool ownsFont;
+        private EventSystem fallbackEvents;
+        private Image floatingNotifyDot;
+        private float offerAnimStart = -10f;
+        private readonly List<ToastItem> activeToasts = new List<ToastItem>();
+        private readonly List<HextechCard> offer = new List<HextechCard>();
+        private readonly List<Text> refreshLabels = new List<Text>();
+        private readonly List<Button> tabButtons = new List<Button>();
+        private readonly List<Button> offerButtons = new List<Button>();
+        private int currentTab;
+        private bool dispatching;
+        private float nextRefresh;
+        private float lastWarning = -10f;
+        private string panelFingerprint;
+        private float appearanceScale = 1f;
+        private bool floatingVisible = true;
+        private string appearanceFingerprint;
+
+        private sealed class ToastItem
+        {
+            public RectTransform Rect;
+            public CanvasGroup Group;
+            public float CreatedAt;
+            public float Duration;
+        }
+
+        // LOL 海克斯科技经典蓝金配色
+        private static readonly Color Background = new Color(0.038f, 0.075f, 0.145f, 0.96f);
+        private static readonly Color Surface = new Color(0.065f, 0.115f, 0.195f, 0.96f);
+        private static readonly Color PanelHeader = new Color(0.048f, 0.088f, 0.165f, 0.98f);
+        private static readonly Color Ink = new Color(0.94f, 0.90f, 0.82f);        // LOL 经典羊皮纸象牙白 #F0E6D2
+        private static readonly Color Muted = new Color(0.63f, 0.61f, 0.55f);      // LOL 暖灰 #A09B8C
+        private static readonly Color Cyan = new Color(0.78f, 0.67f, 0.43f);       // LOL 主鎏金 #C8AA6E
+        private static readonly Color Amber = new Color(0.92f, 0.78f, 0.45f);      // 亮鎏金
+        private static readonly Color Purple = new Color(0.77f, 0.48f, 0.98f);     // 棱彩紫金
+        private static readonly Color MetalDark = new Color(0.028f, 0.052f, 0.100f, 0.96f);
+        private static readonly Color HexBlue = new Color(0.18f, 0.74f, 0.86f);    // 海克斯能量青
+
+        public void Initialize(DeepSpaceHextechPlugin pluginOwner)
+        {
+            Guard(delegate
+            {
+                if (pluginOwner == null) throw new ArgumentNullException("pluginOwner");
+                if (canvas != null) return;
+                owner = pluginOwner;
+                Instance = this;
+                font = Font.CreateDynamicFontFromOSFont(
+                    new[] { "Microsoft YaHei", "Microsoft YaHei UI", "SimHei", "Arial" }, 20);
+                ownsFont = font != null;
+                if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+                GameObject root = new GameObject("DeepSpaceHextech.Canvas", typeof(RectTransform),
+                    typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+                root.transform.SetParent(transform, false);
+                canvas = root.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 5000;
+                canvasRect = root.GetComponent<RectTransform>();
+                scaler = root.GetComponent<CanvasScaler>();
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1440, 900);
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+                scaler.matchWidthOrHeight = 0.5f;
+
+                // Reuse the game's input module. A fallback is created only when none exists.
+                if (EventSystem.current == null && FindObjectOfType<EventSystem>() == null)
+                {
+                    GameObject events = new GameObject("DeepSpaceHextech.EventSystem",
+                        typeof(EventSystem), typeof(StandaloneInputModule));
+                    events.transform.SetParent(transform, false);
+                    fallbackEvents = events.GetComponent<EventSystem>();
+                }
+
+                backdrop = MakeBox(canvasRect, "暗化遮罩", new Color(0.015f, 0.032f, 0.068f, 0.78f), true);
+                Stretch(backdrop, 0, 0, 0, 0);
+                backdrop.gameObject.SetActive(false);
+                CreateFloatingButton();
+                CreateMainPanel();
+                mainPanel.gameObject.SetActive(false);
+                CreateOfferPanel();
+                offerPanel.gameObject.SetActive(false);
+                SyncAppearance();
+            });
+        }
+
+        public void ShowToast(string title, string message, Color accent)
+        {
+            Guard(delegate
+            {
+                if (canvasRect == null) return;
+                if (owner != null && owner.Settings != null && !owner.Settings.EnableToastNotifications.Value) return;
+                while (activeToasts.Count >= 3)
+                {
+                    if (activeToasts[0].Rect != null) Destroy(activeToasts[0].Rect.gameObject);
+                    activeToasts.RemoveAt(0);
+                }
+                RectTransform box = MakeBox(canvasRect, "播报条", Background, false);
+                box.anchorMin = box.anchorMax = new Vector2(1f, 1f);
+                box.pivot = new Vector2(1f, 1f);
+                box.sizeDelta = new Vector2(360, 74);
+                Border(box, accent);
+                Place(MakeBox(box, "左侧彩条", accent, false), 3, 3, 6, 68);
+                Label(box, title, 16, accent, 18, 8, 330, 24);
+                Text bodyText = Label(box, message, 14, Ink, 18, 34, 330, 34);
+                bodyText.resizeTextForBestFit = true;
+                bodyText.resizeTextMinSize = 11;
+                bodyText.resizeTextMaxSize = 14;
+                CanvasGroup cg = box.gameObject.AddComponent<CanvasGroup>();
+                cg.blocksRaycasts = false;
+                cg.interactable = false;
+                activeToasts.Add(new ToastItem { Rect = box, Group = cg, CreatedAt = Time.unscaledTime, Duration = 3.2f });
+                LayoutToasts();
+                HextechAudio.Play(HextechSfx.ToastPing);
+            });
+        }
+
+        private void LayoutToasts()
+        {
+            for (int i = 0; i < activeToasts.Count; i++)
+            {
+                if (activeToasts[i].Rect != null)
+                {
+                    activeToasts[i].Rect.anchoredPosition = new Vector2(-22f, -22f - i * 84f);
+                    activeToasts[i].Rect.SetAsLastSibling();
+                }
+            }
+        }
+
+        private void UpdateToasts()
+        {
+            bool changed = false;
+            for (int i = activeToasts.Count - 1; i >= 0; i--)
+            {
+                ToastItem t = activeToasts[i];
+                float age = Time.unscaledTime - t.CreatedAt;
+                if (age >= t.Duration || t.Rect == null)
+                {
+                    if (t.Rect != null) Destroy(t.Rect.gameObject);
+                    activeToasts.RemoveAt(i);
+                    changed = true;
+                }
+                else if (t.Group != null)
+                {
+                    float remain = t.Duration - age;
+                    t.Group.alpha = remain < 0.5f ? Mathf.Clamp01(remain / 0.5f) : Mathf.Clamp01(age / 0.15f);
+                }
+            }
+            if (changed) LayoutToasts();
+        }
+
+        public void ShowOffer(IList<HextechCard> cards)
+        {
+            Guard(delegate
+            {
+                if (canvas == null || cards == null) return;
+                offer.Clear();
+                for (int i = 0; i < cards.Count && i < 3; i++)
+                    if (cards[i] != null) offer.Add(cards[i]);
+                if (offer.Count == 0) { CloseOffer(); return; }
+                mainPanel.gameObject.SetActive(false);
+                RenderOffer();
+                offerAnimStart = Time.unscaledTime;
+                if (backdrop != null) { backdrop.gameObject.SetActive(true); backdrop.SetAsLastSibling(); }
+                offerPanel.gameObject.SetActive(true);
+                offerPanel.SetAsLastSibling();
+                floatingButton.SetAsLastSibling();
+            });
+        }
+
+        public void CloseOffer()
+        {
+            Guard(delegate
+            {
+                if (offerPanel != null) offerPanel.gameObject.SetActive(false);
+                if (backdrop != null && (mainPanel == null || !mainPanel.gameObject.activeSelf)) backdrop.gameObject.SetActive(false);
+                offer.Clear();
+                refreshLabels.Clear();
+                offerButtons.Clear();
+            });
+        }
+
+        public void TogglePanel()
+        {
+            Guard(delegate
+            {
+                if (mainPanel == null) return;
+                // A pending choice stays visible until the owner resolves it.
+                if (offerPanel != null && offerPanel.gameObject.activeSelf)
+                {
+                    offerPanel.SetAsLastSibling();
+                    return;
+                }
+                bool visible = !mainPanel.gameObject.activeSelf;
+                mainPanel.gameObject.SetActive(visible);
+                if (backdrop != null)
+                {
+                    backdrop.gameObject.SetActive(visible);
+                    if (visible) backdrop.SetAsLastSibling();
+                }
+                if (visible)
+                {
+                    panelFingerprint = null;
+                    RefreshPanel();
+                    mainPanel.SetAsLastSibling();
+                    floatingButton.SetAsLastSibling();
+                }
+            });
+        }
+
+        public void RefreshPanel()
+        {
+            Guard(delegate
+            {
+                if (body == null || owner == null) return;
+                string status = StatusProvider == null ? GetDefaultStatus() : StatusProvider();
+                if (statusText != null) statusText.text = status ?? "";
+                bool pandora = IsPandoraUnlocked();
+                SetTabColors(pandora);
+                string fingerprint = GetPanelFingerprint(pandora);
+                if (fingerprint == panelFingerprint) return;
+                panelFingerprint = fingerprint;
+                ClearChildren(body);
+                if (currentTab == 0) RenderSelected();
+                else if (currentTab == 1) RenderPandora(pandora);
+                else if (currentTab == 2) RenderCodex();
+                else RenderSettings();
+            });
+        }
+
+        /// <summary>Call after appearance config changes. Position is normalized within the canvas.</summary>
+        public void SetAppearance(float scale, bool showFloatingButton, Vector2 normalizedPosition)
+        {
+            Guard(delegate
+            {
+                appearanceScale = Mathf.Clamp(scale, 0.65f, 1.6f);
+                floatingVisible = showFloatingButton;
+                ApplyAppearance();
+                if (floatingButton == null) return;
+                Vector2 p = new Vector2(Mathf.Clamp01(normalizedPosition.x), Mathf.Clamp01(normalizedPosition.y));
+                floatingButton.anchorMin = p;
+                floatingButton.anchorMax = p;
+                floatingButton.anchoredPosition = Vector2.zero;
+                ClampFloatingButton();
+            });
+        }
+
+        private void Update()
+        {
+            Guard(delegate
+            {
+                if (canvas == null) return;
+                FitPanels();
+                ClampFloatingButton();
+                UpdateToasts();
+                if (floatingNotifyDot != null)
+                {
+                    HextechState st = HextechState.Current;
+                    bool alert = st != null && (st.PandoraHasUnclaimedPrize || st.OfferOpen);
+                    floatingNotifyDot.gameObject.SetActive(alert);
+                    if (alert)
+                    {
+                        float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 5f);
+                        floatingNotifyDot.color = new Color(Purple.r, Purple.g, Purple.b, pulse);
+                    }
+                }
+                if (Time.unscaledTime < nextRefresh) return;
+                nextRefresh = Time.unscaledTime + 0.35f;
+                SyncAppearance();
+                SyncFallbackEvents();
+                if (mainPanel.gameObject.activeSelf) RefreshPanel();
+                if (offerPanel.gameObject.activeSelf) RefreshOfferLabels();
+            });
+        }
+
+        private void CreateFloatingButton()
+        {
+            RectTransform rect = MakeRect(canvasRect, "海克斯核心");
+            floatingButton = rect;
+            floatingButton.anchorMin = floatingButton.anchorMax = new Vector2(0.955f, 0.12f);
+            floatingButton.sizeDelta = new Vector2(58, 58);
+            Image image = rect.gameObject.AddComponent<Image>();
+            image.sprite = HextechPixelArt.HaiBadge;
+            image.color = Color.white;
+            image.type = Image.Type.Simple;
+            image.raycastTarget = true;
+            Button button = rect.gameObject.AddComponent<Button>();
+            ColorBlock cb = button.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.12f, 1.08f, 0.96f, 1f);
+            cb.pressedColor = new Color(0.85f, 0.80f, 0.70f, 1f);
+            button.colors = cb;
+            button.onClick.AddListener(delegate { Guard(TogglePanel); });
+            RectTransform dotRect = MakeRect(floatingButton, "提醒点");
+            dotRect.anchorMin = dotRect.anchorMax = new Vector2(1f, 1f);
+            dotRect.pivot = new Vector2(1f, 1f);
+            dotRect.anchoredPosition = new Vector2(-2, -2);
+            dotRect.sizeDelta = new Vector2(13, 13);
+            floatingNotifyDot = dotRect.gameObject.AddComponent<Image>();
+            floatingNotifyDot.sprite = HextechPixelArt.Diamond;
+            floatingNotifyDot.color = Purple;
+            floatingNotifyDot.raycastTarget = false;
+            floatingNotifyDot.gameObject.SetActive(false);
+            HextechFloatingDrag drag = button.gameObject.AddComponent<HextechFloatingDrag>();
+            drag.Initialize(floatingButton, canvasRect, canvas);
+            drag.PositionChanged = delegate(Vector2 position)
+            {
+                Guard(delegate
+                {
+                    if (owner == null) return;
+                    owner.Settings.ButtonX.Set(position.x);
+                    owner.Settings.ButtonY.Set(position.y);
+                    appearanceFingerprint = null;
+                    SyncAppearance();
+                });
+            };
+        }
+
+        private void CreateMainPanel()
+        {
+            mainPanel = MakePixelBox(canvasRect, "主面板", Color.white, true, HextechPixelArt.PanelFrame);
+            Center(mainPanel, 940, 680);
+            Border(mainPanel, Cyan);
+            AddHextechHeader(mainPanel, HextechLoc.T("海克斯强化符文", "HEXTECH AUGMENTS"), Cyan, 940);
+            Button close = MakeButton(mainPanel, "关闭", "×", delegate { mainPanel.gameObject.SetActive(false); if (backdrop != null) backdrop.gameObject.SetActive(false); }, Cyan);
+            Place(close.GetComponent<RectTransform>(), 884, 18, 36, 36);
+            string[] names = {
+                HextechLoc.T("已选强化", "Active"),
+                HextechLoc.T("潘多拉槽", "Pandora"),
+                HextechLoc.T("符文图鉴", "Codex"),
+                HextechLoc.T("设置", "Settings")
+            };
+            for (int i = 0; i < names.Length; i++)
+            {
+                int tab = i;
+                Button button = MakeButton(mainPanel, names[i], names[i], delegate
+                {
+                    currentTab = tab;
+                    panelFingerprint = null;
+                    RefreshPanel();
+                }, Cyan);
+                Place(button.GetComponent<RectTransform>(), 30 + i * 222, 78, 210, 38);
+                tabButtons.Add(button);
+            }
+            body = MakeRect(mainPanel, "内容");
+            Stretch(body, 28, 132, 28, 56);
+            statusText = Label(mainPanel, "", 13, Muted, 28, 0, 884, 36);
+            RectTransform sr = statusText.GetComponent<RectTransform>();
+            sr.anchorMin = sr.anchorMax = new Vector2(0, 0);
+            sr.pivot = new Vector2(0, 0);
+            sr.anchoredPosition = new Vector2(28, 16);
+            statusText.alignment = TextAnchor.LowerLeft;
+        }
+
+        private void CreateOfferPanel()
+        {
+            // 纯正 LOL 海克斯布局：无外层大黑框，三张卡片直接悬浮在柔和暗化背景之上！
+            offerPanel = MakeRect(canvasRect, "三选一");
+            Center(offerPanel, 1040, 620);
+        }
+
+        private void RenderOffer()
+        {
+            ClearChildren(offerPanel);
+            refreshLabels.Clear();
+            offerButtons.Clear();
+            Color theme = offer.Count > 0 ? QualityColor(offer[0]) : Cyan;
+
+            // 顶部极简 LOL 鎏金标题 + 两侧水平金线 + 居中菱形星芒
+            Text head = Label(offerPanel, HextechLoc.T("选择一项强化符文", "SELECT AN AUGMENT"), 30, Ink, 0, 6, 1040, 42);
+            head.alignment = TextAnchor.MiddleCenter;
+            Place(MakeBox(offerPanel, "左金线", new Color(theme.r, theme.g, theme.b, 0.55f), false), 220, 56, 260, 1.5f);
+            Place(MakeBox(offerPanel, "右金线", new Color(theme.r, theme.g, theme.b, 0.55f), false), 560, 56, 260, 1.5f);
+            RectTransform star = MakeRect(offerPanel, "中心星芒");
+            Place(star, 513, 50, 14, 14);
+            Image starImg = star.gameObject.AddComponent<Image>();
+            starImg.sprite = HextechPixelArt.Diamond;
+            starImg.color = theme;
+            starImg.raycastTarget = false;
+
+            float cardWidth = 296;
+            float cardHeight = 424;
+            float gap = 36;
+            float left = (1040 - offer.Count * cardWidth - (offer.Count - 1) * gap) / 2f;
+
+            for (int i = 0; i < offer.Count; i++)
+            {
+                HextechCard card = offer[i];
+                string id = card.Id;
+                Color quality = QualityColor(card);
+
+                // 整张修长竖卡本身就是一个可点击按钮（点击即选中，完全还原 LOL 体验）
+                RectTransform frame = MakeRect(offerPanel, "卡牌_" + id);
+                Place(frame, left + i * (cardWidth + gap), 88, cardWidth, cardHeight);
+                Image bgImg = frame.gameObject.AddComponent<Image>();
+                bgImg.sprite = HextechPixelArt.CardFrame;
+                bgImg.color = Color.white;
+                bgImg.raycastTarget = true;
+
+                Button cardBtn = frame.gameObject.AddComponent<Button>();
+                ColorBlock cb = cardBtn.colors;
+                cb.normalColor = Color.white;
+                cb.highlightedColor = new Color(1.16f, 1.16f, 1.22f, 1f);
+                cb.pressedColor = new Color(0.86f, 0.88f, 0.94f, 1f);
+                cardBtn.colors = cb;
+                Navigation nav = cardBtn.navigation;
+                nav.mode = Navigation.Mode.None;
+                cardBtn.navigation = nav;
+                cardBtn.onClick.AddListener(delegate { Dispatch(delegate { owner.OnChooseCard(id); }); });
+                offerButtons.Add(cardBtn);
+
+                // 精致双层金属细边框（外层品质色 2px + 内层暗金细线 1px）
+                Border(frame, quality);
+                Place(MakeBox(frame, "顶部光条", quality, false), 0, 0, cardWidth, 3);
+
+                // 顶部居中正六边形海克斯徽章
+                RectTransform hexFill = MakeRect(frame, "六边形底");
+                Place(hexFill, (cardWidth - 88) / 2f, 34, 88, 88);
+                Image hfImg = hexFill.gameObject.AddComponent<Image>();
+                hfImg.sprite = HextechPixelArt.HexEmblem;
+                hfImg.color = Color.white;
+                hfImg.raycastTarget = false;
+
+                RectTransform hexRim = MakeRect(hexFill, "六边形光环");
+                Stretch(hexRim, 0, 0, 0, 0);
+                Image hrImg = hexRim.gameObject.AddComponent<Image>();
+                hrImg.sprite = HextechPixelArt.HexOutline;
+                hrImg.color = quality;
+                hrImg.raycastTarget = false;
+
+                RectTransform iconRect = MakeRect(hexFill, "符文图标");
+                Place(iconRect, 24, 24, 40, 40);
+                Image iconImg = iconRect.gameObject.AddComponent<Image>();
+                iconImg.sprite = HextechPixelArt.GetCategoryIcon(card.Category);
+                iconImg.color = Color.Lerp(quality, Ink, 0.35f);
+                iconImg.raycastTarget = false;
+
+                // 居中大标题（象牙白）
+                Text title = Label(frame, HextechLoc.CardName(card), 23, Ink, 20, 140, cardWidth - 40, 34);
+                title.alignment = TextAnchor.MiddleCenter;
+                title.resizeTextForBestFit = true;
+                title.resizeTextMinSize = 17;
+                title.resizeTextMaxSize = 23;
+
+                // 细金短分割线 + 居中菱形点
+                Place(MakeBox(frame, "左细线", new Color(quality.r, quality.g, quality.b, 0.45f), false), 46, 184, 88, 1);
+                Place(MakeBox(frame, "右细线", new Color(quality.r, quality.g, quality.b, 0.45f), false), 162, 184, 88, 1);
+                RectTransform dot = MakeRect(frame, "菱点");
+                Place(dot, (cardWidth - 8) / 2f, 180, 8, 8);
+                Image dImg = dot.gameObject.AddComponent<Image>();
+                dImg.sprite = HextechPixelArt.Diamond;
+                dImg.color = quality;
+                dImg.raycastTarget = false;
+
+                // 大留白居中正文（无多余内嵌黑框！）
+                Text description = Label(frame, HextechLoc.CardDesc(card), 16, new Color(0.86f, 0.84f, 0.78f), 26, 204, cardWidth - 52, 152);
+                description.alignment = TextAnchor.UpperCenter;
+                description.resizeTextForBestFit = true;
+                description.resizeTextMinSize = 13;
+                description.resizeTextMaxSize = 16;
+
+                // 底部极简品质与流派标注
+                Text footer = Label(frame, QualityLabel(card) + "  ·  " + HextechLoc.CardCategory(card), 12, quality, 20, 376, cardWidth - 40, 24);
+                footer.alignment = TextAnchor.MiddleCenter;
+
+                // LOL 经典：每张卡牌正下方外部独立悬浮的刷新按钮！
+                Button refresh = MakeButton(offerPanel, "刷新_" + id, "↻ 刷新", delegate
+                {
+                    Dispatch(delegate { owner.OnRefreshCard(id); });
+                }, Cyan);
+                Place(refresh.GetComponent<RectTransform>(), left + i * (cardWidth + gap) + (cardWidth - 196) / 2f, 528, 196, 38);
+                refreshLabels.Add(refresh.GetComponentInChildren<Text>());
+                offerButtons.Add(refresh);
+            }
+
+            Label(offerPanel, "点击任意符文卡牌即可选择  ·  按 F8 随时查看已选强化与羁绊", 13, Muted, 0, 586, 1040, 24).alignment = TextAnchor.MiddleCenter;
+            RefreshOfferLabels();
+            FitPanels();
+        }
+
+        private void RefreshOfferLabels()
+        {
+            if (owner == null) return;
+            for (int i = 0; i < offer.Count && i < refreshLabels.Count; i++)
+            {
+                Text label = refreshLabels[i];
+                if (label != null) label.text = owner.GetRefreshLabel(offer[i].Id) ?? "刷新";
+            }
+        }
+
+        private void RenderSelected()
+        {
+            HextechState state = HextechState.Current;
+            // 顶部 5 大流派羁绊进度条
+            RectTransform synBar = MakeBox(body, "羁绊栏", MetalDark, false);
+            Place(synBar, 0, 0, 926, 62);
+            Border(synBar, new Color(0.25f, 0.38f, 0.48f, 0.8f));
+            for (int i = 0; i < HextechSynergy.All.Length; i++)
+            {
+                SynergyInfo syn = HextechSynergy.All[i];
+                int cnt = HextechSynergy.GetCount(state, syn.CategoryKey);
+                bool active = cnt >= syn.RequiredCount;
+                Color c = active ? Amber : Muted;
+                RectTransform chip = MakeBox(synBar, "羁绊_" + syn.Id, active ? new Color(0.22f, 0.16f, 0.05f, 0.95f) : Surface, false);
+                Place(chip, 10 + i * 182, 8, 174, 46);
+                Border(chip, c);
+                Label(chip, HextechLoc.SynergyName(syn) + $" ({cnt}/{syn.RequiredCount})", 13, c, 8, 4, 158, 20);
+                Label(chip, active ? HextechLoc.T("● 已激活", "● ACTIVE") : HextechLoc.T("未激活", "Inactive"), 11, active ? Cyan : Muted, 8, 24, 158, 18);
+            }
+
+            IList<HextechCard> selected = GetSelectedCards();
+            if (selected == null || selected.Count == 0)
+            {
+                Label(body, "尚未选择海克斯", 25, Ink, 24, 110, 850, 50).alignment = TextAnchor.MiddleCenter;
+                Label(body, "新一天开始时，将有机会选择新的经营增幅。", 17, Muted,
+                    24, 170, 850, 65).alignment = TextAnchor.MiddleCenter;
+                return;
+            }
+            RectTransform listRoot = MakeRect(body, "列表容器");
+            Stretch(listRoot, 0, 74, 0, 0);
+            RectTransform content = MakeScroll(listRoot, "已选列表");
+            int row = 0;
+            foreach (HextechCard card in selected)
+            {
+                if (card == null) continue;
+                RectTransform frame = MakePixelBox(content, "已选_" + card.Id, Surface, false, HextechPixelArt.CardFrame);
+                frame.anchorMin = new Vector2(0, 1);
+                frame.anchorMax = new Vector2(1, 1);
+                frame.pivot = new Vector2(0.5f, 1);
+                frame.anchoredPosition = new Vector2(0, -row * 136);
+                frame.sizeDelta = new Vector2(-16, 124);
+                Color quality = QualityColor(card);
+                Border(frame, quality);
+                RectTransform icBox = MakePixelBox(frame, "小图标底", MetalDark, false, HextechPixelArt.CardFrame);
+                Place(icBox, 14, 16, 48, 48);
+                Border(icBox, quality);
+                RectTransform icRect = MakeRect(icBox, "小图标");
+                Place(icRect, 8, 8, 32, 32);
+                Image icImg = icRect.gameObject.AddComponent<Image>();
+                icImg.sprite = HextechPixelArt.GetCategoryIcon(card.Category);
+                icImg.color = quality;
+                icImg.raycastTarget = false;
+                bool mirrored = state != null && state.MirroredAugmentId == card.Id;
+                string titleText = mirrored ? HextechLoc.CardName(card) + HextechLoc.T("  【×2 镜像翻倍】", "  [x1.75 CLONED]") : HextechLoc.CardName(card);
+                Label(frame, titleText, 19, quality, 74, 10, 560, 28);
+                Label(frame, HextechLoc.CardCategory(card) + "  ·  " + QualityLabel(card), 12, Muted, 74, 41, 460, 22);
+                string stat = state == null ? string.Empty : state.GetStatSummary(card.Id);
+                if (!string.IsNullOrEmpty(stat))
+                {
+                    Text statLabel = Label(frame, stat, 13, Amber, 540, 14, 340, 24);
+                    statLabel.alignment = TextAnchor.MiddleRight;
+                }
+                Text text = Label(frame, HextechLoc.CardDesc(card), 15, Ink, 74, 68, 810, 46);
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 12;
+                text.resizeTextMaxSize = 15;
+                row++;
+            }
+            content.sizeDelta = new Vector2(0, row * 136);
+        }
+
+        private void RenderCodex()
+        {
+            HextechState state = HextechState.Current;
+            IList<HextechCard> all = AugmentCatalog.All;
+            int ownedCount = state == null ? 0 : state.SelectedIds.Count;
+            Label(body, $"海克斯图鉴（共 {all.Count} 张 · 本局已拥有 {ownedCount} 张）", 22, Cyan, 12, 4, 880, 34);
+            RectTransform listRoot = MakeRect(body, "图鉴容器");
+            Stretch(listRoot, 0, 44, 0, 0);
+            RectTransform content = MakeScroll(listRoot, "图鉴滚动");
+            int row = 0;
+            for (int i = 0; i < all.Count; i++)
+            {
+                HextechCard card = all[i];
+                if (card == null) continue;
+                bool owned = state != null && state.Has(card.Id);
+                bool disabled = HextechBalanceConfig.Current.IsDisabled(card.Id);
+                RectTransform frame = MakeBox(content, "图鉴_" + card.Id, owned ? new Color(0.11f, 0.16f, 0.22f, 0.98f) : MetalDark, false);
+                frame.anchorMin = new Vector2(0, 1);
+                frame.anchorMax = new Vector2(1, 1);
+                frame.pivot = new Vector2(0.5f, 1);
+                frame.anchoredPosition = new Vector2(0, -row * 96);
+                frame.sizeDelta = new Vector2(-16, 86);
+                Color q = disabled ? Muted : QualityColor(card);
+                Border(frame, owned ? q : new Color(q.r * 0.45f, q.g * 0.45f, q.b * 0.45f, 0.7f));
+                string tag = owned ? HextechLoc.T("【本局已拥有】", "[OWNED]") : (disabled ? HextechLoc.T("【已禁用】", "[DISABLED]") : "");
+                Label(frame, $"{HextechLoc.CardName(card)}  {tag}", 17, owned ? q : Ink, 16, 8, 560, 26);
+                Text meta = Label(frame, $"{HextechLoc.CardCategory(card)} · {QualityLabel(card)}", 12, q, 580, 10, 300, 22);
+                meta.alignment = TextAnchor.MiddleRight;
+                Text desc = Label(frame, HextechLoc.CardDesc(card), 14, Muted, 16, 38, 860, 40);
+                desc.resizeTextForBestFit = true;
+                desc.resizeTextMinSize = 11;
+                desc.resizeTextMaxSize = 14;
+                row++;
+            }
+            content.sizeDelta = new Vector2(0, row * 96);
+        }
+
+        private void RenderPandora(bool unlocked)
+        {
+            Label(body, "潘多拉的当铺 · 4×3 专属突变物品柜", 25, unlocked ? Purple : Muted, 22, 6, 840, 40);
+            Label(body, unlocked
+                ? "直接打开游戏原生像素物品柜，用鼠标把仓库里的物品拖进去即可！每夜打烊自动质变柜内第 1 件物品。"
+                : "在海克斯三选一中获得「[彩] 潘多拉的当铺」后解锁此专属物品柜。", 15, Muted, 22, 48, 860, 42);
+
+            // 左侧 4x3 像素柜视觉预览 + 打开原生拖拽柜主按钮
+            RectTransform leftCard = MakeBox(body, "潘多拉主卡片", Surface, false);
+            Place(leftCard, 22, 100, 410, 330);
+            Border(leftCard, unlocked ? Purple : Muted);
+
+            RectTransform slot = MakeBox(leftCard, "潘多拉格", MetalDark, false);
+            Place(slot, 61, 20, 288, 180);
+            Border(slot, unlocked ? Purple : Muted);
+            for (int x = 1; x < 4; x++)
+                Place(MakeBox(slot, "竖线", new Color(0.45f, 0.32f, 0.65f, 0.45f), false), x * 72, 0, 2, 180);
+            for (int y = 1; y < 3; y++)
+                Place(MakeBox(slot, "横线", new Color(0.45f, 0.32f, 0.65f, 0.45f), false), 0, y * 60, 288, 2);
+            Label(slot, unlocked ? "4 × 3 原生拖拽柜\n（不占背包空间）" : "尚未解锁", 18, unlocked ? Purple : Muted,
+                10, 56, 268, 72).alignment = TextAnchor.MiddleCenter;
+
+            Button openCabinet = MakeButton(leftCard, "打开原生柜", "▶ 打开 4×3 潘多拉物品柜（直接拖拽）", delegate
+            {
+                if (mainPanel != null) mainPanel.gameObject.SetActive(false);
+                if (backdrop != null) backdrop.gameObject.SetActive(false);
+                PandoraSystem.OpenCabinetWindow();
+            }, unlocked ? Purple : Muted);
+            Place(openCabinet.GetComponent<RectTransform>(), 24, 218, 362, 52);
+            openCabinet.interactable = unlocked;
+
+            Button withdraw = MakeButton(leftCard, "取回物品", "一键取回首件到后备仓", delegate
+            {
+                Dispatch(delegate { if (PandoraWithdrawRequested != null) PandoraWithdrawRequested(); });
+            }, Cyan);
+            Place(withdraw.GetComponent<RectTransform>(), 24, 278, 362, 36);
+            withdraw.interactable = unlocked && PandoraWithdrawRequested != null;
+
+            // 右侧状态与质变概率面板
+            RectTransform rightCard = MakeBox(body, "潘多拉状态卡", Surface, false);
+            Place(rightCard, 452, 100, 438, 330);
+            Border(rightCard, Cyan);
+            Label(rightCard, "当前突变柜状态", 18, Cyan, 18, 14, 400, 30);
+            string state = PandoraStatusProvider == null ? GetDefaultPandoraStatus() : PandoraStatusProvider();
+            Text statusBox = Label(rightCard, state, 15, Ink, 18, 48, 402, 118);
+            statusBox.resizeTextForBestFit = true;
+            statusBox.resizeTextMinSize = 13;
+            statusBox.resizeTextMaxSize = 16;
+
+            Place(MakeBox(rightCard, "分割", new Color(0.18f, 0.92f, 0.88f, 0.25f), false), 18, 174, 402, 2);
+            bool gamblerSyn = HextechSynergy.IsActive("syn_gambler");
+            Label(rightCard, gamblerSyn ? "每夜打烊质变概率（深空赌神已加成！）" : "每夜打烊质变概率分布", 15, Amber, 18, 186, 400, 26);
+            Label(rightCard, gamblerSyn ? "• 25% 大爆：质变为 2.0x ~ 3.0x 高阶稀有品" : "• 20% 大爆：质变为 2.0x ~ 3.0x 高阶稀有品", 14, Purple, 20, 218, 400, 24);
+            Label(rightCard, gamblerSyn ? "• 45% 小赚：质变为 1.2x ~ 1.8x 进阶物品" : "• 50% 小赚：质变为 1.2x ~ 1.8x 进阶物品", 14, Cyan, 20, 244, 400, 24);
+            Label(rightCard, "• 20% 小亏：变为 0.6x ~ 0.9x 普通物品", 14, Amber, 20, 270, 400, 24);
+            Label(rightCard, "• 10% 废铁：变为废料（可配合废料炼金回收）", 14, Muted, 20, 296, 400, 24);
+        }
+
+        private void RenderSettings()
+        {
+            Label(body, "经营增幅设置", 27, Cyan, 20, 8, 850, 45);
+            Label(body, "设置会直接保存。快捷键：" + owner.Settings.Hotkey.Value, 15, Muted, 22, 61, 850, 32);
+            Label(body, "触发周期", 21, Ink, 22, 128, 230, 38);
+            Label(body, "每隔几天获得新一轮三选一", 14, Muted, 23, 168, 420, 30);
+            int interval = owner.Settings.TriggerIntervalDays.Value;
+            for (int i = 5; i <= 7; i++)
+            {
+                int value = i;
+                Button button = MakeButton(body, "周期_" + i, i + " 天", delegate
+                {
+                    owner.Settings.TriggerIntervalDays.Set(value);
+                    panelFingerprint = null;
+                    RefreshPanel();
+                }, interval == i ? Cyan : Muted);
+                Place(button.GetComponent<RectTransform>(), 470 + (i - 5) * 124, 136, 110, 44);
+            }
+            Label(body, "单局增幅上限", 21, Ink, 22, 235, 300, 38);
+            Label(body, "上位替代不额外占用格数", 14, Muted, 23, 275, 420, 30);
+            int limit = owner.Settings.MaxAugments.Value;
+            for (int i = 6; i <= 8; i++)
+            {
+                int value = i;
+                Button button = MakeButton(body, "上限_" + i, i + " 个", delegate
+                {
+                    owner.Settings.MaxAugments.Set(value);
+                    panelFingerprint = null;
+                    RefreshPanel();
+                }, limit == i ? Cyan : Muted);
+                Place(button.GetComponent<RectTransform>(), 470 + (i - 6) * 124, 243, 110, 44);
+            }
+            Label(body, "无限叠加", 21, Ink, 22, 342, 300, 38);
+            Label(body, "开启后，可继续获得超过上限的增幅", 14, Muted, 23, 382, 420, 30);
+            bool infinite = owner.Settings.AllowInfiniteAugments.Value;
+            Button toggle = MakeButton(body, "无限叠加开关", infinite ? "已开启  ●" : "已关闭  ○", delegate
+            {
+                owner.Settings.AllowInfiniteAugments.Set(!owner.Settings.AllowInfiniteAugments.Value);
+                panelFingerprint = null;
+                RefreshPanel();
+            }, infinite ? Cyan : Muted);
+            Place(toggle.GetComponent<RectTransform>(), 470, 351, 358, 44);
+
+            Label(body, "赛博音效与实时播报", 20, Ink, 22, 418, 320, 34);
+            bool sfxOn = owner.Settings.EnableSoundEffects.Value;
+            Button sfxBtn = MakeButton(body, "音效开关", sfxOn ? "芯片音效：开 ●" : "芯片音效：关 ○", delegate
+            {
+                owner.Settings.EnableSoundEffects.Set(!owner.Settings.EnableSoundEffects.Value);
+                if (owner.Settings.EnableSoundEffects.Value) HextechAudio.Play(HextechSfx.CardSelect);
+                panelFingerprint = null;
+                RefreshPanel();
+            }, sfxOn ? Cyan : Muted);
+            Place(sfxBtn.GetComponent<RectTransform>(), 470, 414, 174, 42);
+
+            bool toastOn = owner.Settings.EnableToastNotifications.Value;
+            Button toastBtn = MakeButton(body, "播报开关", toastOn ? "触发播报：开 ●" : "触发播报：关 ○", delegate
+            {
+                owner.Settings.EnableToastNotifications.Set(!owner.Settings.EnableToastNotifications.Value);
+                panelFingerprint = null;
+                RefreshPanel();
+            }, toastOn ? Cyan : Muted);
+            Place(toastBtn.GetComponent<RectTransform>(), 654, 414, 174, 42);
+        }
+
+        private string GetPanelFingerprint(bool pandora)
+        {
+            StringBuilder key = new StringBuilder().Append(currentTab).Append(':').Append(pandora);
+            if (currentTab == 0)
+            {
+                IList<HextechCard> cards = GetSelectedCards();
+                if (cards != null)
+                    foreach (HextechCard card in cards)
+                        if (card != null) key.Append('|').Append(card.Id).Append(card.Name).Append(card.Description);
+            }
+            else if (currentTab == 1)
+            {
+                key.Append(PandoraStatusProvider == null ? GetDefaultPandoraStatus() : PandoraStatusProvider());
+                key.Append(PandoraDepositItemRequested != null).Append(PandoraWithdrawRequested != null);
+                IList<GameItem> choices = PandoraItemsProvider == null ? null : PandoraItemsProvider();
+                if (choices != null)
+                    foreach (GameItem item in choices)
+                        if (item != null) key.Append(item.uniqueId).Append(':').Append(item.identifier);
+            }
+            else if (currentTab == 2)
+            {
+                key.Append(owner.Settings.TriggerIntervalDays.Value).Append(':')
+                    .Append(owner.Settings.MaxAugments.Value).Append(':')
+                    .Append(owner.Settings.AllowInfiniteAugments.Value).Append(owner.Settings.Hotkey.Value);
+            }
+            return key.ToString();
+        }
+
+        private IList<HextechCard> GetSelectedCards()
+        {
+            if (SelectedCardsProvider != null) return SelectedCardsProvider();
+            List<HextechCard> cards = new List<HextechCard>();
+            HextechState state = HextechState.Current;
+            if (state == null || state.SelectedIds == null) return cards;
+            foreach (string id in state.SelectedIds)
+            {
+                HextechCard card = AugmentCatalog.Get(id);
+                if (card != null) cards.Add(card);
+            }
+            return cards;
+        }
+
+        private bool IsPandoraUnlocked()
+        {
+            if (PandoraUnlockedProvider != null) return PandoraUnlockedProvider();
+            HextechState state = HextechState.Current;
+            return state != null && state.SelectedIds != null && state.SelectedIds.Contains("prismatic_pandora_pawn");
+        }
+
+        private string GetDefaultStatus()
+        {
+            HextechState state = HextechState.Current;
+            if (state == null) return "海克斯增幅 · 等待载入店铺";
+            int count = state.SelectedIds == null ? 0 : state.SelectedIds.Count;
+            string luck = state.ScavengerLuck > 0 ? "  |  今日拾荒好运 +" + state.ScavengerLuck + "%" : "";
+            string allIn = state.AllInDaysRemaining > 0 ? "  |  豪赌保护费剩余 " + state.AllInDaysRemaining + " 天" : "";
+            string log = string.IsNullOrEmpty(state.PandoraLog) ? "" : "\n潘多拉：" + state.PandoraLog;
+            return "已选 " + count + " 个增幅" + luck + allIn + log;
+        }
+
+        private string GetDefaultPandoraStatus()
+        {
+            HextechState state = HextechState.Current;
+            if (state == null) return "等待载入店铺。";
+            string held = string.IsNullOrEmpty(state.PandoraItemJson) ? "保管槽当前为空。" : "已托管一件物品。";
+            return held + "\n\n" + (string.IsNullOrEmpty(state.PandoraLog)
+                ? "每日打烊时突变，次日可取回。" : state.PandoraLog);
+        }
+
+        private void SyncAppearance()
+        {
+            if (owner == null) return;
+            float scale = owner.Settings.UiScale.Value;
+            bool show = owner.Settings.ShowFloatingButton.Value;
+            float x = owner.Settings.ButtonX.Value;
+            float y = owner.Settings.ButtonY.Value;
+            string key = scale + ":" + show + ":" + x + ":" + y;
+            if (key == appearanceFingerprint) return;
+            appearanceFingerprint = key;
+            SetAppearance(scale, show, new Vector2(x, y));
+        }
+
+        private void SyncFallbackEvents()
+        {
+            if (fallbackEvents == null) return;
+            bool hasOther = false;
+            foreach (EventSystem events in FindObjectsOfType<EventSystem>())
+                if (events != fallbackEvents && events.isActiveAndEnabled) { hasOther = true; break; }
+            // If a scene creates its own EventSystem after initialization, yield input ownership.
+            fallbackEvents.enabled = !hasOther;
+            StandaloneInputModule module = fallbackEvents.GetComponent<StandaloneInputModule>();
+            if (module != null) module.enabled = !hasOther;
+        }
+
+        private void SetTabColors(bool pandora)
+        {
+            for (int i = 0; i < tabButtons.Count; i++)
+            {
+                Button button = tabButtons[i];
+                Color color = i == currentTab ? Cyan : (i == 1 && pandora ? Purple : Muted);
+                button.GetComponent<Image>().color = i == currentTab ? new Color(0.10f, 0.23f, 0.29f) : Surface;
+                button.GetComponentInChildren<Text>().color = color;
+            }
+        }
+
+        private void ApplyAppearance()
+        {
+            if (floatingButton != null) floatingButton.gameObject.SetActive(floatingVisible);
+            if (floatingButton != null) floatingButton.localScale = Vector3.one * appearanceScale;
+            FitPanels();
+        }
+
+        private void FitPanels()
+        {
+            if (canvasRect == null) return;
+            Vector2 size = canvasRect.rect.size;
+            if (size.x <= 0 || size.y <= 0) return;
+            if (mainPanel != null)
+            {
+                float scale = Mathf.Min(appearanceScale, (size.x - 40) / 940f, (size.y - 40) / 680f);
+                mainPanel.localScale = Vector3.one * Mathf.Max(0.1f, scale);
+            }
+            if (offerPanel != null)
+            {
+                float baseScale = Mathf.Min(appearanceScale, (size.x - 40) / 1040f, (size.y - 40) / 620f);
+                float anim = 1f;
+                if (offerPanel.gameObject.activeSelf && Time.unscaledTime - offerAnimStart < 0.20f)
+                {
+                    float u = Mathf.Clamp01((Time.unscaledTime - offerAnimStart) / 0.20f);
+                    anim = Mathf.Lerp(0.86f, 1f, 1f - (1f - u) * (1f - u));
+                }
+                offerPanel.localScale = Vector3.one * Mathf.Max(0.1f, baseScale * anim);
+            }
+        }
+
+        private void ClampFloatingButton()
+        {
+            if (floatingButton == null || canvasRect == null) return;
+            Vector2 size = canvasRect.rect.size;
+            Vector2 position = floatingButton.anchoredPosition;
+            Vector2 anchor = floatingButton.anchorMin;
+            float margin = 36 * appearanceScale;
+            position.x = Mathf.Clamp(position.x, margin - size.x * anchor.x, size.x * (1 - anchor.x) - margin);
+            position.y = Mathf.Clamp(position.y, margin - size.y * anchor.y, size.y * (1 - anchor.y) - margin);
+            floatingButton.anchoredPosition = position;
+        }
+
+        private void Dispatch(Action callback)
+        {
+            if (dispatching || owner == null) return;
+            dispatching = true;
+            try
+            {
+                foreach (Button button in offerButtons) if (button != null) button.interactable = false;
+                callback();
+                panelFingerprint = null;
+                RefreshPanel();
+            }
+            finally
+            {
+                dispatching = false;
+                foreach (Button button in offerButtons) if (button != null) button.interactable = true;
+            }
+        }
+
+        private void Guard(Action action)
+        {
+            try { action(); }
+            catch (Exception ex)
+            {
+                if (Time.unscaledTime - lastWarning < 5f) return;
+                lastWarning = Time.unscaledTime;
+                Debug.LogWarning("[DeepSpaceHextech] UI: " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
+        private RectTransform MakeRect(Transform parent, string name)
+        {
+            GameObject obj = new GameObject(name, typeof(RectTransform));
+            obj.transform.SetParent(parent, false);
+            return obj.GetComponent<RectTransform>();
+        }
+
+        private RectTransform MakePixelBox(Transform parent, string name, Color color, bool blockRaycasts, Sprite frameSprite)
+        {
+            RectTransform rect = MakeRect(parent, name);
+            Image image = rect.gameObject.AddComponent<Image>();
+            image.sprite = frameSprite;
+            image.type = frameSprite != null ? Image.Type.Sliced : Image.Type.Simple;
+            image.color = color;
+            image.raycastTarget = blockRaycasts;
+            return rect;
+        }
+
+        private RectTransform MakeBox(Transform parent, string name, Color color, bool blockRaycasts)
+        {
+            RectTransform rect = MakeRect(parent, name);
+            Image image = rect.gameObject.AddComponent<Image>();
+            image.color = color;
+            image.raycastTarget = blockRaycasts;
+            return rect;
+        }
+
+        private Text Label(Transform parent, string value, int size, Color color, float x, float y, float width, float height)
+        {
+            RectTransform rect = MakeRect(parent, "文字");
+            Place(rect, x, y, width, height);
+            Text text = rect.gameObject.AddComponent<Text>();
+            text.font = font;
+            text.text = value ?? "";
+            text.fontSize = size;
+            text.color = color;
+            text.alignment = TextAnchor.UpperLeft;
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
+            text.supportRichText = false;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        private Button MakeButton(Transform parent, string name, string value, Action callback, Color accent)
+        {
+            RectTransform rect = MakePixelBox(parent, name, new Color(Surface.r * 1.15f, Surface.g * 1.15f, Surface.b * 1.18f, 0.99f), true, HextechPixelArt.ButtonFrame);
+            Button button = rect.gameObject.AddComponent<Button>();
+            ColorBlock colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = Color.Lerp(Color.white, accent, 0.28f);
+            colors.pressedColor = Color.Lerp(Color.gray, accent, 0.45f);
+            colors.disabledColor = new Color(0.45f, 0.48f, 0.54f, 0.55f);
+            button.colors = colors;
+            Navigation navigation = button.navigation;
+            navigation.mode = Navigation.Mode.None;
+            button.navigation = navigation;
+            Border(rect, accent);
+            Text text = Label(rect, value, 16, accent, 0, 0, 0, 0);
+            Stretch(text.GetComponent<RectTransform>(), 8, 4, 8, 6);
+            text.alignment = TextAnchor.MiddleCenter;
+            button.onClick.AddListener(delegate { Guard(callback); });
+            return button;
+        }
+
+        private void Border(RectTransform parent, Color color)
+        {
+            // LOL 精致双层金属细边（外层 1.5px 亮边 + 内缩 4px 微弱装饰线）
+            Color inner = new Color(color.r, color.g, color.b, 0.25f);
+            RectTransform top = MakeBox(parent, "上边", color, false);
+            top.anchorMin = new Vector2(0, 1); top.anchorMax = Vector2.one;
+            top.pivot = new Vector2(0.5f, 1); top.sizeDelta = new Vector2(0, 1.5f);
+            RectTransform bottom = MakeBox(parent, "下边", color, false);
+            bottom.anchorMin = Vector2.zero; bottom.anchorMax = new Vector2(1, 0);
+            bottom.pivot = new Vector2(0.5f, 0); bottom.sizeDelta = new Vector2(0, 1.5f);
+            RectTransform left = MakeBox(parent, "左边", color, false);
+            left.anchorMin = Vector2.zero; left.anchorMax = new Vector2(0, 1);
+            left.pivot = new Vector2(0, 0.5f); left.sizeDelta = new Vector2(1.5f, 0);
+            RectTransform right = MakeBox(parent, "右边", color, false);
+            right.anchorMin = new Vector2(1, 0); right.anchorMax = Vector2.one;
+            right.pivot = new Vector2(1, 0.5f); right.sizeDelta = new Vector2(1.5f, 0);
+
+            RectTransform inTop = MakeBox(parent, "内线", inner, false);
+            inTop.anchorMin = new Vector2(0, 1); inTop.anchorMax = Vector2.one;
+            inTop.pivot = new Vector2(0.5f, 1); inTop.anchoredPosition = new Vector2(0, -4);
+            inTop.sizeDelta = new Vector2(-8, 1);
+        }
+
+        private void AddHextechHeader(RectTransform parent, string title, Color accent, float width)
+        {
+            Text t = Label(parent, title, 24, Ink, 0, 18, width, 34);
+            t.alignment = TextAnchor.MiddleCenter;
+            Place(MakeBox(parent, "左线", new Color(accent.r, accent.g, accent.b, 0.45f), false), 120, 58, width * 0.5f - 140, 1);
+            Place(MakeBox(parent, "右线", new Color(accent.r, accent.g, accent.b, 0.45f), false), width * 0.5f + 20, 58, width * 0.5f - 140, 1);
+            RectTransform d = MakeRect(parent, "菱形");
+            Place(d, width * 0.5f - 5, 53, 10, 10);
+            Image di = d.gameObject.AddComponent<Image>();
+            di.sprite = HextechPixelArt.Diamond;
+            di.color = accent;
+            di.raycastTarget = false;
+        }
+
+        private RectTransform MakeScroll(RectTransform parent, string name)
+        {
+            RectTransform root = MakeRect(parent, name);
+            Stretch(root, 0, 0, 0, 0);
+            ScrollRect scroll = root.gameObject.AddComponent<ScrollRect>();
+            RectTransform viewport = MakeBox(root, "视口", new Color(1, 1, 1, 0.001f), true);
+            Stretch(viewport, 0, 0, 0, 0);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            RectTransform content = MakeRect(viewport, "滚动内容");
+            content.anchorMin = new Vector2(0, 1);
+            content.anchorMax = Vector2.one;
+            content.pivot = new Vector2(0.5f, 1);
+            content.anchoredPosition = Vector2.zero;
+            content.sizeDelta = Vector2.zero;
+            scroll.viewport = viewport;
+            scroll.content = content;
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 34;
+            return content;
+        }
+
+        private static void Center(RectTransform rect, float width, float height)
+        {
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        private static void Place(RectTransform rect, float x, float y, float width, float height)
+        {
+            rect.anchorMin = rect.anchorMax = new Vector2(0, 1);
+            rect.pivot = new Vector2(0, 1);
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        private static void Stretch(RectTransform rect, float left, float top, float right, float bottom)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(left, bottom);
+            rect.offsetMax = new Vector2(-right, -top);
+        }
+
+        private static void ClearChildren(RectTransform parent)
+        {
+            for (int i = parent.childCount - 1; i >= 0; i--)
+            {
+                GameObject child = parent.GetChild(i).gameObject;
+                child.SetActive(false);
+                Destroy(child);
+            }
+        }
+
+        private static string QualityKey(HextechCard card)
+        {
+            return Convert.ToString(card.Quality).ToLowerInvariant();
+        }
+
+        private static Color QualityColor(HextechCard card)
+        {
+            string key = QualityKey(card);
+            if (key.Contains("prism") || key.Contains("彩")) return Purple;
+            if (key.Contains("gold") || key.Contains("金")) return new Color(1f, 0.77f, 0.28f);
+            return new Color(0.70f, 0.84f, 0.93f);
+        }
+
+        private static string QualityLabel(HextechCard card)
+        {
+            string key = QualityKey(card);
+            if (key.Contains("prism") || key.Contains("彩")) return HextechLoc.T("棱彩阶", "PRISMATIC");
+            if (key.Contains("gold") || key.Contains("金")) return HextechLoc.T("黄金阶", "GOLD");
+            return HextechLoc.T("白银阶", "SILVER");
+        }
+
+        private static Texture2D GenerateHaiIcon()
+        {
+            const int size = 48;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.name = "DeepSpaceHextech.Hai";
+            texture.filterMode = FilterMode.Point;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    bool border = x < 3 || y < 3 || x >= size - 3 || y >= size - 3;
+                    pixels[y * size + x] = border ? Purple : Background;
+                    if ((x == 4 || x == 43) && y > 7 && y < 40) pixels[y * size + x] = Cyan;
+                }
+            // 16x16 hand-drawn matrix for 海, rendered at exactly two pixels per cell.
+            string[] glyph =
+            {
+                "0000000001000000",
+                "0100000010000000",
+                "0010000011111110",
+                "0000000100000000",
+                "0000000111111100",
+                "1100000100100100",
+                "0010000100010100",
+                "0000000100000100",
+                "0000011111111110",
+                "0001000100000100",
+                "0010000100100100",
+                "0100000100010100",
+                "0100000111111110",
+                "1000000000000100",
+                "0000000000011000",
+                "0000000000000000"
+            };
+            for (int row = 0; row < glyph.Length; row++)
+                for (int col = 0; col < glyph[row].Length; col++)
+                    if (glyph[row][col] == '1')
+                        for (int yy = 0; yy < 2; yy++)
+                            for (int xx = 0; xx < 2; xx++)
+                                pixels[(8 + (15 - row) * 2 + yy) * size + 8 + col * 2 + xx] = Cyan;
+            texture.SetPixels(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        private void OnDestroy()
+        {
+            try
+            {
+                if (Instance == this) Instance = null;
+                if (font != null && ownsFont) Destroy(font);
+            }
+            catch (Exception) { }
+        }
+    }
+
+    internal sealed class HextechFloatingDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    {
+        internal Action<Vector2> PositionChanged;
+        private RectTransform target;
+        private RectTransform bounds;
+        private Canvas canvas;
+
+        internal void Initialize(RectTransform rect, RectTransform canvasBounds, Canvas ownerCanvas)
+        {
+            target = rect;
+            bounds = canvasBounds;
+            canvas = ownerCanvas;
+        }
+
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            try { if (eventData != null) eventData.eligibleForClick = false; }
+            catch (Exception) { }
+        }
+
+        public void OnDrag(PointerEventData eventData)
+        {
+            try
+            {
+                if (target == null || bounds == null || canvas == null || eventData == null) return;
+                target.anchoredPosition += eventData.delta / Mathf.Max(0.01f, canvas.scaleFactor);
+                Vector2 size = bounds.rect.size;
+                Vector2 a = target.anchorMin;
+                Vector2 p = target.anchoredPosition;
+                float margin = 36 * target.localScale.x;
+                p.x = Mathf.Clamp(p.x, margin - size.x * a.x, size.x * (1 - a.x) - margin);
+                p.y = Mathf.Clamp(p.y, margin - size.y * a.y, size.y * (1 - a.y) - margin);
+                target.anchoredPosition = p;
+            }
+            catch (Exception) { }
+        }
+
+        public void OnEndDrag(PointerEventData eventData)
+        {
+            try
+            {
+                if (target == null || bounds == null || PositionChanged == null) return;
+                Vector2 size = bounds.rect.size;
+                if (size.x <= 0 || size.y <= 0) return;
+                Vector2 p = target.anchorMin + new Vector2(target.anchoredPosition.x / size.x,
+                    target.anchoredPosition.y / size.y);
+                PositionChanged(new Vector2(Mathf.Clamp01(p.x), Mathf.Clamp01(p.y)));
+            }
+            catch (Exception) { }
+        }
+    }
+}
