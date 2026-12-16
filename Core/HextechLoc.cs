@@ -86,7 +86,15 @@ namespace DeepSpaceHextech
 
             { "prismatic_devil_pawn", ("Devil's Ticket", "Economy", "Immediately trigger an extra Hextech 3-card offer! Cost: +15% permanent weekly rent.") },
             { "prismatic_mad_scientist", ("Mad Scientist", "Industry", "Each night, active machines have 40% chance to finish instantly, but 10% chance to break.") },
-            { "silver_hextech_collector", ("Hextech Collector", "Economy", "Gain 1 Hextech Reroll Coin now and 1 more every 5 days.") }
+            { "silver_hextech_collector", ("Hextech Collector", "Economy", "Gain 1 Hextech Reroll Coin now and 1 more every 5 days.") },
+            { "quest_appraisal_master", ("[Quest] Appraisal Apprentice", "Appraisal", "Tolerance +10%. Quest: 10 accurate trades -> Awaken for +12% cash & Abacus Chip.") },
+            { "quest_blackmarket_broker", ("[Quest] Underworld Rookie", "Black Market", "Crime -15%. Quest: 3 fine-free raids -> Awaken for +20% illicit value & Pardon Pass.") },
+            { "quest_arms_tycoon", ("[Quest] Ammo Craftsman", "Gunsmith", "Arms/ammo +10%. Quest: Sell 15 guns/ammo -> Awaken for +20% arms bounty & speed.") },
+            { "quest_void_alchemist", ("[Quest] Pandora Devotee", "Economy", "Pandora jackpot +5%. Quest: 5 mutations -> Awaken: no scrap bust, guaranteed relic on jackpot.") },
+            { "quest_wasteland_king", ("[Quest] Scav Apprentice", "Scavenging", "Scav luck +5%. Quest: 12 scavenge runs -> Awaken for +30% scrap value & Star Compass.") },
+            { "gold_spread_ledger", ("Spread Ledger", "Appraisal", "Earn Insight Points (max 3) on profitable spreads; spend in F8 for +100¢ or forgive haggle fail.") },
+            { "prismatic_floating_lease", ("Floating Lease", "Economy", "Sign 1 weekly rent gamble in F8: Freeze rent / -20% rent (no reroll 3d) / Delay 2d (60¢ fee).") },
+            { "gold_gray_vault", ("Gray Vault", "Black Market", "Illicit deals launder 25% daily into clean cash; security inspection fines -35%.") }
         };
 
         private static readonly Dictionary<string, (string zh, string en)> Flavors =
@@ -134,12 +142,25 @@ namespace DeepSpaceHextech
             { "prismatic_fortune_anvil", ("“铁砧一响，黄金万两——前提是别砸到自己脚。”", "\"Strike the anvil, mint the gold—mind your toes.\"") },
             { "prismatic_devil_pawn", ("“签字的时候别看小字，看就行运。”", "\"Don't read the fine print—just sign and roll.\"") },
             { "prismatic_mad_scientist", ("“冒烟说明功率够足，着火说明效率达标。”", "\"Smoke means power; sparks mean peak efficiency.\"") },
-            { "silver_hextech_collector", ("“别人囤水囤子弹，你囤命运的筹码。”", "\"Others hoard water and ammo; you hoard fate itself.\"") }
+            { "silver_hextech_collector", ("“别人囤水囤子弹，你囤命运的筹码。”", "\"Others hoard water and ammo; you hoard fate itself.\"") },
+            { "quest_appraisal_master", ("“每一笔精准出价，都是通往宗师之路的筹码。”", "\"Every sharp valuation is a step toward mastery.\"") },
+            { "quest_blackmarket_broker", ("“只要治安官查不出证据，你就是模范商户。”", "\"If Security finds nothing, you're a model citizen.\"") },
+            { "quest_arms_tycoon", ("“从一颗弹壳到整条军火线，只是时间问题。”", "\"From a single casing to an empire—just give it time.\"") },
+            { "quest_void_alchemist", ("“当你凝视潘多拉柜时，柜子也在盘算你的身家。”", "\"Gaze into Pandora's cabinet, and it appraises you back.\"") },
+            { "quest_wasteland_king", ("“垃圾堆里藏着整个空间站的过去和未来。”", "\"The scrapyard holds the station's past—and your future.\"") },
+            { "gold_spread_ledger", ("“买低卖高不是运气，是账本上写好的剧本。”", "\"Buy low, sell high isn't luck—it's bookkeeping.\"") },
+            { "prismatic_floating_lease", ("“房东喜欢稳定，而你喜欢把条款揉成筹码。”", "\"Landlords love certainty; you prefer leverage.\"") },
+            { "gold_gray_vault", ("“洗得够慢的钱，连空间站审计都挑不出毛病。”", "\"Laundered slow enough, even station auditors applaud.\"") }
         };
 
         public static string CardName(HextechCard c)
         {
             if (c == null) return string.Empty;
+            if (HextechState.Current != null && HextechState.Current.IsAwakened(c.Id))
+            {
+                QuestDefinition q = HextechQuests.GetDef(c.Id);
+                if (q != null) return IsChinese ? q.AwakenedNameZh : q.AwakenedNameEn;
+            }
             if (!IsChinese && EnCards.TryGetValue(c.Id, out var en)) return en.name;
             return c.Name;
         }

@@ -111,13 +111,16 @@ namespace DeepSpaceHextech
                     int mult = state.GetMultiplier("gold_compound_interest");
                     float rate = bal.InterestRate * (mult > 1 ? 1.5f : 1f);
                     int cap = Mathf.RoundToInt(bal.InterestCap * (mult > 1 ? 1.5f : 1f));
-                    int interest = Mathf.Clamp(Mathf.RoundToInt(Mathf.Max(0, store.playerCash) * rate), 0, cap);
+                    int netCash = Math.Max(0, store.playerCash - GetBaseProtectionCost(store));
+                    int interest = Mathf.Clamp(Mathf.RoundToInt(netCash * rate), 0, cap);
                     store.playerCash += interest;
                     if (interest > 0)
                     {
                         state.RecordStat("gold_compound_interest", interest);
                         if (HextechUI.Instance != null)
-                            HextechUI.Instance.ShowToast("利滚利", $"今日现金利息结算 +{interest}¢", new Color(0.96f, 0.71f, 0.23f));
+                            HextechUI.Instance.ShowToast(HextechLoc.T("利滚利", "Compound Interest"),
+                                HextechLoc.T($"今日净现金利息结算 +{interest}¢", $"Daily net cash interest +{interest}¢"),
+                                new Color(0.96f, 0.71f, 0.23f));
                     }
                 }
                 if (Has("prismatic_all_seeing_eye"))

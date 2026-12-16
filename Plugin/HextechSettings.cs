@@ -18,6 +18,7 @@ namespace DeepSpaceHextech
         public readonly ConfigEntry<float> SoundVolume;
         public readonly ConfigEntry<bool> EnableToastNotifications;
         public readonly ConfigEntry<bool> EnableOpeningPortal;
+        public readonly ConfigEntry<bool> EnableStoryEvents;
 
         public HextechSettings(ModConfig config)
         {
@@ -45,6 +46,8 @@ namespace DeepSpaceHextech
                 () => HextechLoc.T("开启实时触发播报", "Enable Trigger Toasts"));
             EnableOpeningPortal = config.Define("enable_opening_portal", true, "Core",
                 () => HextechLoc.T("开启开局空间站奇遇", "Enable Day-1 Station Portals"));
+            EnableStoryEvents = config.Define("enable_story_events", true, "Core",
+                () => HextechLoc.T("开启空间站互动奇遇事件", "Enable Interactive Story Events"));
             DebugMode = config.Define("debug_mode", false, "Debug",
                 () => HextechLoc.T("调试模式", "Debug Mode"));
         }

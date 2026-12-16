@@ -6,8 +6,11 @@ using UnityEngine;
 namespace DeepSpaceHextech
 {
     /// <summary>
-    /// v1.1.0 全部新增机制挂钩：枪匠造子弹 4 卡、LOL 海斗 5 卡、高风险整活 3 卡、5 大开局奇遇、6 件稀世藏品光环。
-    /// 全部采用非破坏性 Postfix / Priority.Low，保证多 Mod 零冲突。
+    /// v1.1.0 & v2.0.0 全部机制挂钩：
+    /// - 全部交易收益接入 TradeBonusGuard（彻底封死法爆手套/各类交易卡拖上拖下刷钱 + 单笔总额外现金硬封顶）；
+    /// - 房租倍率改为线性基准计算（修复恶魔当票/黄金年代复利爆炸），支持浮动租约（延期手续费 60¢）；
+    /// - 战争之王限定成交价 >=100¢ 且每日最多 2 次；
+    /// - 5 张觉醒海克斯 + 4 级棱彩羁绊 + 6 组双卡隐藏联动 + 3 张灵魂卡 + 周期市场事件。
     /// </summary>
 
     // 1. [银] 巧手翻新：枪械翻新成功率 +25%
@@ -54,7 +57,7 @@ namespace DeepSpaceHextech
         }
     }
 
-    // 3. [彩] 珠光护手（商业暴击）+ [金] 军工匠人 + [金] 弹盒魔术师满装加价 + [彩] 战争之王 + [彩] 不祥契约 + [金] 契约杀手 + [奇遇] 黑市自由港
+    // 3. 统一交易后置补丁（全部走 TradeBonusGuard 防拖上拖下刷钱 + 单笔总封顶）
     [HarmonyPatch(typeof(StoreReputation), "OnItemTraded")]
     [HarmonyPriority(Priority.Low)]
     internal static class V11TradeEffectsPatch
@@ -68,51 +71,102 @@ namespace DeepSpaceHextech
                 HextechState state = HextechState.Current;
                 if (state == null) return;
 
-                // [彩] 珠光护手：25% 触发商业暴击（利润 ×1.5，额外收益封顶 +400¢）
-                if (isPlayerSold && state.Has("prismatic_jeweled_gauntlet") && UnityEngine.Random.value < 0.25f)
+                // 核心防刷闸门：同一件物品拖上拖下绝不二次触发！
+                if (!TradeBonusGuard.BeginOrContinueTrade(gameItem, isPlayerSold, value)) return;
+
+                int today = StoreStation.GetDayCounter();
+                bool isBlackMarket = !string.IsNullOrEmpty(factionId) && factionId.IndexOf("BM", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                // [彩] 珠光护手（商业暴击）+ 4 级彩绊【真理之眼】+ 隐藏联动【洞察弱点】
+                if (isPlayerSold)
                 {
-                    int critBonus = Mathf.Clamp(Mathf.RoundToInt(value * 0.50f), 10, 400);
-                    store.playerCash += critBonus;
-                    state.RecordStat("prismatic_jeweled_gauntlet", critBonus);
-                    HextechAudio.Play(HextechSfx.PandoraGain);
-                    if (HextechUI.Instance != null)
-                        HextechUI.Instance.ShowToast(HextechLoc.T("★ 珠光护手 · 商业暴击！", "★ Jeweled Gauntlet CRIT!"),
-                            HextechLoc.T($"本笔交易触发 1.5x 暴击，额外 +{critBonus}¢", $"1.5x Trade Crit: +{critBonus}¢"),
-                            new Color(0.77f, 0.48f, 0.98f));
+                    bool hasGauntlet = state.Has("prismatic_jeweled_gauntlet");
+                    bool hasTruthEye = HextechSynergy.IsTier4Active(state, "syn_appraisal");
+                    if (hasGauntlet || hasTruthEye)
+                    {
+                        float critChance = hasGauntlet ? 0.25f : 0.20f;
+                        if (hasGauntlet && hasTruthEye) critChance += 0.15f;
+                        if (HextechSynergy.IsComboActive(state, "combo_weak_spot")) critChance += 0.15f;
+                        if (UnityEngine.Random.value < Mathf.Clamp(critChance, 0f, 0.65f))
+                        {
+                            float mult = hasGauntlet ? 0.50f : 0.30f;
+                            int req = Mathf.Clamp(Mathf.RoundToInt(value * mult), 10, 400);
+                            int critBonus = TradeBonusGuard.GrantCappedBonus(store, hasGauntlet ? "prismatic_jeweled_gauntlet" : "syn_appraisal", req);
+                            if (critBonus > 0)
+                            {
+                                HextechAudio.Play(HextechSfx.PandoraGain);
+                                if (HextechUI.Instance != null)
+                                    HextechUI.Instance.ShowToast(
+                                        HextechLoc.T("★ 珠光护手 · 商业暴击！", "★ Jeweled Gauntlet CRIT!"),
+                                        HextechLoc.T($"本笔交易触发商业暴击，额外 +{critBonus}¢", $"Trade Crit: +{critBonus}¢"),
+                                        new Color(0.77f, 0.48f, 0.98f));
+                            }
+                        }
+                    }
                 }
 
-                // [彩] 不祥契约：现金越少（含透支），交易利润越高（最高 +35%，单笔封顶 +300¢）
+                // [彩] 不祥契约：现金越少（含透支），卖货利润越高（最高 +35%，受单笔封顶）
                 if (isPlayerSold && state.Has("prismatic_ominous_pact"))
                 {
                     float poverty = Mathf.Clamp01((800f - store.playerCash) / 1000f);
                     if (poverty > 0.05f)
                     {
-                        int bonus = Mathf.Clamp(Mathf.RoundToInt(value * 0.35f * poverty), 5, 300);
-                        store.playerCash += bonus;
-                        state.RecordStat("prismatic_ominous_pact", bonus);
+                        int req = Mathf.Clamp(Mathf.RoundToInt(value * 0.35f * poverty), 5, 300);
+                        TradeBonusGuard.GrantCappedBonus(store, "prismatic_ominous_pact", req);
                     }
                 }
 
-                // [金] 契约杀手：每日随机悬赏派系额外 +25% 赏金（封顶 +200¢）
+                // [金] 契约杀手：每日随机悬赏派系额外 +25% 赏金
                 if (state.Has("gold_contract_killer") && !string.IsNullOrEmpty(state.BountyFactionId)
                     && !string.IsNullOrEmpty(factionId)
                     && factionId.Equals(state.BountyFactionId, StringComparison.OrdinalIgnoreCase))
                 {
                     int mult = state.GetMultiplier("gold_contract_killer");
-                    int bonus = Mathf.Clamp(Mathf.RoundToInt(value * 0.25f * (mult > 1 ? 1.5f : 1f)), 5, 200);
-                    store.playerCash += bonus;
-                    state.RecordStat("gold_contract_killer", bonus);
-                    if (HextechUI.Instance != null)
+                    int req = Mathf.Clamp(Mathf.RoundToInt(value * 0.25f * (mult > 1 ? 1.5f : 1f)), 5, 200);
+                    int bonus = TradeBonusGuard.GrantCappedBonus(store, "gold_contract_killer", req);
+                    if (bonus > 0 && HextechUI.Instance != null)
                         HextechUI.Instance.ShowToast(HextechLoc.T("契约杀手赏金", "Contract Killer Bounty"),
                             HextechLoc.T($"今日悬赏派系交易达成 +{bonus}¢", $"Marked faction deal +{bonus}¢"),
                             new Color(0.92f, 0.78f, 0.45f));
                 }
 
-                // [奇遇] 黑市自由港：黑市交易额外 +10%（封顶 +150¢）
-                if (isPlayerSold && state.PortalId == "portal_free_port"
-                    && !string.IsNullOrEmpty(factionId) && factionId.IndexOf("BM", StringComparison.OrdinalIgnoreCase) >= 0)
+                // [奇遇] 黑市自由港：黑市交易额外 +10%
+                if (isPlayerSold && state.PortalId == "portal_free_port" && isBlackMarket)
                 {
-                    store.playerCash += Mathf.Clamp(Mathf.RoundToInt(value * 0.10f), 5, 150);
+                    TradeBonusGuard.GrantCappedBonus(store, "portal_free_port", Mathf.Clamp(Mathf.RoundToInt(value * 0.10f), 5, 150));
+                }
+
+                // [觉醒] 黑市新兵觉醒后：黑市/改标额外 +20%
+                if (isPlayerSold && state.IsAwakened("quest_blackmarket_broker") && gameItem != null
+                    && (isBlackMarket || VendingMachineHelper.IsMislabelled(gameItem)))
+                {
+                    TradeBonusGuard.GrantCappedBonus(store, "quest_blackmarket_broker", Mathf.Clamp(Mathf.RoundToInt(value * 0.20f), 5, 220));
+                }
+
+                // [金] 灰色仓储：黑市/违禁交易自动存入 20% 价值到暗格洗白（上限 2 * 周租金）
+                if (isPlayerSold && state.Has("gold_gray_vault") && gameItem != null
+                    && (isBlackMarket || VendingMachineHelper.IsMislabelled(gameItem)))
+                {
+                    int vaultCap = Mathf.Clamp(store.rentValue * 2, 300, 1600);
+                    int deposit = Mathf.Clamp(Mathf.RoundToInt(value * 0.20f), 5, 180);
+                    if (state.GrayVaultStoredValue < vaultCap)
+                    {
+                        int add = Math.Min(deposit, vaultCap - state.GrayVaultStoredValue);
+                        state.GrayVaultStoredValue += add;
+                        state.RecordStat("gold_gray_vault", 0);
+                    }
+                }
+
+                // [事件] 周期性 3 日行情异动加成
+                if (isPlayerSold && state.ActiveMarketEvent != 0 && gameItem != null)
+                {
+                    bool isGunOrAmmo = gameItem.IsGameItemType("GUN") || GunHelper.HasGunInside(gameItem) || AmmoBoxHelper.IsAmmoBox(gameItem);
+                    if (state.ActiveMarketEvent == 1 && isGunOrAmmo) // 海盗围城
+                        TradeBonusGuard.GrantCappedBonus(store, "market_pirate", Mathf.Clamp(Mathf.RoundToInt(value * 0.30f), 5, 250));
+                    else if (state.ActiveMarketEvent == 2 && (gameItem.IsGameItemType("DRINK") || gameItem.IsGameItemType("MATERIAL") || gameItem.IsTag("CRAFTED_TAG"))) // 能源危机
+                        TradeBonusGuard.GrantCappedBonus(store, "market_energy", Mathf.Clamp(Mathf.RoundToInt(value * 0.35f), 5, 250));
+                    else if (state.ActiveMarketEvent == 3 && value >= 180) // 古董鉴赏周
+                        TradeBonusGuard.GrantCappedBonus(store, "market_antique", Mathf.Clamp(Mathf.RoundToInt(value * 0.15f), 5, 200));
                 }
 
                 if (isPlayerSold && gameItem != null)
@@ -120,35 +174,64 @@ namespace DeepSpaceHextech
                     bool isGun = gameItem.IsGameItemType("GUN") || GunHelper.HasGunInside(gameItem);
                     bool isAmmoBox = AmmoBoxHelper.IsAmmoBox(gameItem);
 
-                    // [金] 军工匠人：枪械售出/定制交付额外 +20%（封顶 +350¢）
+                    // [奇遇] 废土淘金热：废料出售额外 +15%
+                    if (state.PortalId == "portal_gold_rush" && (gameItem.IsGameItemType("SCRAP") || gameItem.IsGameItemType("JUNK")))
+                    {
+                        TradeBonusGuard.GrantCappedBonus(store, "portal_gold_rush", Mathf.Clamp(Mathf.RoundToInt(value * 0.15f), 3, 120));
+                    }
+
+                    // [觉醒] 拾荒学徒觉醒后：废料出售额外 +30%
+                    if (state.IsAwakened("quest_wasteland_king") && (gameItem.IsGameItemType("SCRAP") || gameItem.IsGameItemType("JUNK")))
+                    {
+                        TradeBonusGuard.GrantCappedBonus(store, "quest_wasteland_king", Mathf.Clamp(Mathf.RoundToInt(value * 0.30f), 5, 180));
+                    }
+
+                    // [觉醒] 弹药匠人：初始枪械/弹盒 +10%，觉醒后 +20%，并推进计数
+                    if ((isGun || isAmmoBox) && state.Has("quest_arms_tycoon"))
+                    {
+                        float rate = state.IsAwakened("quest_arms_tycoon") ? 0.20f : 0.10f;
+                        TradeBonusGuard.GrantCappedBonus(store, "quest_arms_tycoon", Mathf.Clamp(Mathf.RoundToInt(value * rate), 5, 240));
+                        HextechQuests.Advance("quest_arms_tycoon", 1);
+                    }
+
+                    // [金] 军工匠人：枪械售出/定制交付额外 +20%
                     if (isGun && state.Has("gold_gunsmith_artisan"))
                     {
                         int mult = state.GetMultiplier("gold_gunsmith_artisan");
-                        int bonus = Mathf.Clamp(Mathf.RoundToInt(value * 0.20f * (mult > 1 ? 1.5f : 1f)), 10, 350);
-                        store.playerCash += bonus;
-                        state.RecordStat("gold_gunsmith_artisan", bonus);
+                        int req = Mathf.Clamp(Mathf.RoundToInt(value * 0.20f * (mult > 1 ? 1.5f : 1f)), 10, 350);
+                        TradeBonusGuard.GrantCappedBonus(store, "gold_gunsmith_artisan", req);
                     }
 
-                    // [金] 弹盒魔术师：合规满装弹药盒额外 +15% 售价（封顶 +180¢）
-                    if (isAmmoBox && AmmoBoxHelper.IsPackageAccurate(gameItem) && state.Has("gold_ammo_magician"))
+                    // [金] 弹盒魔术师：合规满装弹药盒额外 +15% 售价
+                    bool accurateAmmo = isAmmoBox && AmmoBoxHelper.IsPackageAccurate(gameItem);
+                    if (accurateAmmo && state.Has("gold_ammo_magician"))
                     {
-                        int bonus = Mathf.Clamp(Mathf.RoundToInt(value * 0.15f), 5, 180);
-                        store.playerCash += bonus;
-                        state.RecordStat("gold_ammo_magician", bonus);
+                        TradeBonusGuard.GrantCappedBonus(store, "gold_ammo_magician", Mathf.Clamp(Mathf.RoundToInt(value * 0.15f), 5, 180));
                     }
 
-                    // [彩] 战争之王：卖出枪械或弹药盒时 25% 概率额外掉出 1 份弹药/配件或战利品
-                    if ((isGun || isAmmoBox) && state.Has("prismatic_lord_of_war") && UnityEngine.Random.value < 0.25f)
+                    // [彩] 战争之王：卖出 >=100¢ 枪械或弹盒时 25%（军火教父联动满装 40%）掉战利品，每日上限 2 次！
+                    if ((isGun || isAmmoBox) && value >= 100 && state.Has("prismatic_lord_of_war"))
                     {
-                        GameItem bonusDrop = ScavHelper.SpawnDumpingGroundLoot();
-                        if (bonusDrop != null)
+                        if (state.LordOfWarDropDay != today)
                         {
-                            store.AddDirectSellingItemToTable(bonusDrop, isOwend: true);
-                            state.RecordStat("prismatic_lord_of_war", 0);
-                            if (HextechUI.Instance != null)
-                                HextechUI.Instance.ShowToast(HextechLoc.T("战争之王补给", "Lord of War Drop"),
-                                    HextechLoc.T($"额外掉落：{bonusDrop.GetDisplayName(true)}", $"Bonus drop: {bonusDrop.GetDisplayName(true)}"),
-                                    new Color(0.77f, 0.48f, 0.98f));
+                            state.LordOfWarDropDay = today;
+                            state.LordOfWarDropsToday = 0;
+                        }
+                        float dropChance = (accurateAmmo && HextechSynergy.IsComboActive(state, "combo_arms_godfather")) ? 0.40f : 0.25f;
+                        if (state.LordOfWarDropsToday < 2 && UnityEngine.Random.value < dropChance)
+                        {
+                            GameItem bonusDrop = ScavHelper.SpawnDumpingGroundLoot();
+                            if (bonusDrop != null)
+                            {
+                                state.LordOfWarDropsToday++;
+                                store.AddDirectSellingItemToTable(bonusDrop, isOwend: true);
+                                state.RecordStat("prismatic_lord_of_war", 0);
+                                if (HextechUI.Instance != null)
+                                    HextechUI.Instance.ShowToast(HextechLoc.T("战争之王补给", "Lord of War Drop"),
+                                        HextechLoc.T($"额外掉落：{bonusDrop.GetDisplayName(true)}（今日 {state.LordOfWarDropsToday}/2）",
+                                            $"Bonus drop: {bonusDrop.GetDisplayName(true)} ({state.LordOfWarDropsToday}/2 today)"),
+                                        new Color(0.77f, 0.48f, 0.98f));
+                            }
                         }
                     }
                 }
@@ -157,30 +240,62 @@ namespace DeepSpaceHextech
         }
     }
 
-    // 4. [奇遇] 黄金年代 (+10% 房租) + [彩] 恶魔当票 (+15% 永久房租)
+    // 4. [奇遇] 黄金年代 (+10% 线性房租) + [彩] 恶魔当票 (+15% 线性房租，彻底修复指数复利爆炸) + [彩] 浮动租约
     [HarmonyPatch(typeof(PlayerStore), "RentIncrease")]
     [HarmonyPriority(Priority.Low)]
     internal static class V11RentModifiersPatch
     {
-        private static void Postfix(PlayerStore __instance)
+        private static void Prefix(PlayerStore __instance, out int __state)
+        {
+            __state = __instance == null ? 0 : __instance.rentValue;
+        }
+
+        private static void Postfix(PlayerStore __instance, int __state)
         {
             try
             {
                 HextechState state = HextechState.Current;
                 if (__instance == null || state == null) return;
-                float mult = 1f;
-                if (state.PortalId == "portal_golden_age") mult += 0.10f;
-                if (state.DevilPawnStacks > 0) mult += 0.15f * state.DevilPawnStacks;
-                if (mult > 1.001f)
+
+                int rawDelta = Math.Max(0, __instance.rentValue - __state);
+                if (state.BaseRentWithoutMod <= 0) state.BaseRentWithoutMod = Math.Max(__state, __instance.rentValue);
+
+                // [彩] 浮动租约：选项 1 锁定本周不涨租
+                if (state.LeaseContractType == 1)
                 {
-                    __instance.rentValue = Mathf.RoundToInt(__instance.rentValue * mult);
+                    __instance.rentValue = __state;
+                    state.LeaseContractType = 0;
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(HextechLoc.T("浮动租约生效", "Floating Lease Triggered"),
+                            HextechLoc.T("已锁定本周房租不上涨！", "Weekly rent increase frozen!"),
+                            new Color(0.32f, 0.88f, 0.72f));
+                    return;
                 }
+
+                state.BaseRentWithoutMod += rawDelta;
+
+                // 线性倍率（不再每周滚乘复利！）
+                float linearMult = 1f;
+                if (state.PortalId == "portal_golden_age") linearMult += 0.10f;
+                if (state.DevilPawnStacks > 0) linearMult += 0.15f * state.DevilPawnStacks;
+                if (state.LeaseContractType == 2) // 减租 20%
+                {
+                    linearMult = Math.Max(0.70f, linearMult - 0.20f);
+                    state.LeaseContractType = 0;
+                }
+                if (state.SlotRentDiscountPending) // 老虎机 777 头奖减租 30%
+                {
+                    linearMult = Math.Max(0.55f, linearMult - 0.30f);
+                    state.SlotRentDiscountPending = false;
+                }
+
+                __instance.rentValue = Mathf.RoundToInt(state.BaseRentWithoutMod * linearMult);
             }
             catch (Exception ex) { HextechLog.Error("V11RentModifiersPatch failed.", ex); }
         }
     }
 
-    // 5. [彩] 不祥契约 (<200¢ 免电费) + [奇遇] 废土淘金热 (+10% 电费) + 稀世藏品「海克斯核心晶体」(-5%) + 锻造器减电费
+    // 5. 水电服务费修正（含能源危机 +40%、藏品/锻造器减免、总减免底线 50%，不祥契约 <200¢ 免电费）
     [HarmonyPatch(typeof(PlayerStore), "UpdateServiceCost")]
     [HarmonyPriority(Priority.Low)]
     internal static class V11ServiceCostPatch
@@ -204,14 +319,19 @@ namespace DeepSpaceHextech
                     }
                     float factor = 1f - relics.PowerCostReduction - state.AnvilPowerReduction;
                     if (state.PortalId == "portal_gold_rush") factor += 0.10f;
-                    service.cost = Math.Max(0, Mathf.RoundToInt(service.cost * Mathf.Clamp(factor, 0.50f, 1.25f)));
+                    if (state.ActiveMarketEvent == 2) factor += 0.40f; // 能源危机
+                    int today = StoreStation.GetDayCounter();
+                    if (state.OverloadPowerEndDay >= today)
+                        service.cost = Math.Max(0, Mathf.RoundToInt(service.cost * 2.0f)); // 海克斯核心过载：2 天电费翻倍
+                    else
+                        service.cost = Math.Max(0, Mathf.RoundToInt(service.cost * Mathf.Clamp(factor, 0.50f, 1.50f)));
                 }
             }
             catch (Exception ex) { HextechLog.Error("V11ServiceCostPatch failed.", ex); }
         }
     }
 
-    // 6. [奇遇] 废土淘金热 (+1 拾荒次数)
+    // 6. [奇遇] 废土淘金热 (+1 拾荒次数) + [觉醒] 拾荒学徒推进
     [HarmonyPatch(typeof(ScavHelper), "GetMaxScavAttempts")]
     [HarmonyPriority(Priority.Low)]
     internal static class V11PortalScavAttemptsPatch
@@ -227,7 +347,26 @@ namespace DeepSpaceHextech
         }
     }
 
-    // 7. [奇遇] 黑市自由港 (-35% 犯罪) + 稀世藏品「黑市加密账本」(-8% 犯罪)
+    [HarmonyPatch(typeof(ScavHelper), "SpawnDumpingGroundLoot")]
+    [HarmonyPriority(Priority.Low)]
+    internal static class QuestWastelandScavProgressPatch
+    {
+        private static int lastFrame = -1;
+        private static void Postfix()
+        {
+            try
+            {
+                if (Time.frameCount == lastFrame) return;
+                lastFrame = Time.frameCount;
+                HextechState state = HextechState.Current;
+                if (state != null && state.Has("quest_wasteland_king") && !state.IsAwakened("quest_wasteland_king"))
+                    HextechQuests.Advance("quest_wasteland_king", 1);
+            }
+            catch { }
+        }
+    }
+
+    // 7. 犯罪证据减免：黑市自由港 (-35%) + 稀世藏品加密账本 (-12%) + 觉醒黑市新兵 (-15%)
     [HarmonyPatch(typeof(SecData), "CommitCrime")]
     [HarmonyPriority(Priority.Low)]
     internal static class V11CrimeModifiersPatch
@@ -240,23 +379,38 @@ namespace DeepSpaceHextech
                 if (amount <= 0 || state == null) return;
                 float factor = 1f - HextechItems.GetActiveRelicBonuses().CrimeReduction;
                 if (state.PortalId == "portal_free_port") factor -= 0.35f;
+                if (state.Has("quest_blackmarket_broker")) factor -= 0.15f;
                 amount = Mathf.Max(1, Mathf.RoundToInt(amount * Mathf.Clamp(factor, 0.35f, 1f)));
             }
             catch { }
         }
     }
 
-    // 8. [奇遇] 黑市自由港 (+25% 罚款)
+    // 8. 治安罚款修正：黑市自由港 (+25%) + 灰色仓储 (-35%) + 4 级彩绊【空间站暗皇】(-75%) + 觉醒黑市新兵零罚款计数
     [HarmonyPatch(typeof(SecData), "GetFineValue")]
     [HarmonyPriority(Priority.Low)]
     internal static class V11FreePortFinePatch
     {
+        private static int lastCleanFrame = -1;
+
         private static void Postfix(ref int __result)
         {
             try
             {
-                if (__result > 0 && HextechState.Current != null && HextechState.Current.PortalId == "portal_free_port")
-                    __result = Mathf.RoundToInt(__result * 1.25f);
+                HextechState state = HextechState.Current;
+                if (state == null) return;
+                if (__result == 0 && Time.frameCount != lastCleanFrame && state.Has("quest_blackmarket_broker") && !state.IsAwakened("quest_blackmarket_broker"))
+                {
+                    lastCleanFrame = Time.frameCount;
+                    HextechQuests.Advance("quest_blackmarket_broker", 1);
+                }
+                if (__result <= 0) return;
+
+                float mult = 1f;
+                if (state.PortalId == "portal_free_port") mult += 0.25f;
+                if (state.Has("gold_gray_vault")) mult -= 0.35f;
+                if (HextechSynergy.IsTier4Active(state, "syn_blackmarket")) mult = Math.Min(mult, 0.25f);
+                __result = Mathf.Max(0, Mathf.RoundToInt(__result * Mathf.Clamp(mult, 0.25f, 1.35f)));
             }
             catch { }
         }
@@ -285,7 +439,7 @@ namespace DeepSpaceHextech
         }
     }
 
-    // 10. 每日开局结算：稀世藏品「初代空间站金契」津贴 + [金] 契约杀手每日悬赏 + [银] 海克斯收藏家 + [彩] 财运锻造器周期派发
+    // 10. 每日开局结算：金契津贴 + 契约杀手 + 收藏家 + 锻造器 + 灰色仓储洗白 + 4级彩绊每日福利 + 市场事件
     [HarmonyPatch(typeof(PlayerStore), "BeginDay")]
     [HarmonyPriority(Priority.Low)]
     internal static class V11DailyItemsAndBountyPatch
@@ -304,6 +458,34 @@ namespace DeepSpaceHextech
                 // 稀世藏品「初代空间站金契」每日 +25¢ 津贴
                 int allowance = HextechItems.GetActiveRelicBonuses().DailyAllowance;
                 if (allowance > 0) __instance.playerCash += allowance;
+
+                // 4 级彩绊【黄金时代·终章】：每日额外 +50¢ 红利
+                if (HextechSynergy.IsTier4Active(state, "syn_gambler"))
+                {
+                    __instance.playerCash += 50;
+                    state.RecordStat("syn_gambler", 50);
+                }
+
+                // 4 级彩绊【废土领主】：每日晨间保底送 1 件废土战利品
+                if (HextechSynergy.IsTier4Active(state, "syn_scavenge"))
+                {
+                    GameItem loot = ScavHelper.SpawnDumpingGroundLoot();
+                    if (loot != null) __instance.AddDirectSellingItemToTable(loot, isOwend: true);
+                }
+
+                // [金] 灰色仓储：每日自动洗白 25% 暗格价值吐出洁净现金
+                if (state.Has("gold_gray_vault") && state.GrayVaultStoredValue > 0)
+                {
+                    int payout = Math.Max(10, Mathf.RoundToInt(state.GrayVaultStoredValue * 0.25f));
+                    payout = Math.Min(payout, state.GrayVaultStoredValue);
+                    state.GrayVaultStoredValue -= payout;
+                    __instance.playerCash += payout;
+                    state.RecordStat("gold_gray_vault", payout);
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(HextechLoc.T("灰色仓储 · 洗白入账", "Gray Vault Laundered"),
+                            HextechLoc.T($"暗格资金洗白 +{payout}¢（剩余 {state.GrayVaultStoredValue}¢）", $"Clean payout +{payout}¢ ({state.GrayVaultStoredValue}¢ left)"),
+                            new Color(0.76f, 0.55f, 0.96f));
+                }
 
                 // [金] 契约杀手：每日刷新随机悬赏派系
                 if (state.Has("gold_contract_killer") && state.BountyDay != day)
@@ -344,13 +526,17 @@ namespace DeepSpaceHextech
                                 new Color(0.77f, 0.48f, 0.98f));
                     }
                 }
+
+                // 周期性空间站海克斯市场事件（神秘行商 / 3日行情）
+                HextechMarketEvents.OnDayBegan(state, day);
+
                 state.Save(__instance);
             }
             catch (Exception ex) { HextechLog.Error("V11DailyItemsAndBountyPatch failed.", ex); }
         }
     }
 
-    // 11. [彩] 疯狂科学家：每夜运行中的机器 40% 瞬间完工，10% 损坏
+    // 11. 夜间打烊机器逻辑：[彩] 疯狂科学家 + 4 级彩绊【精密智造】（每夜自动免费修复 1 台受损机器）
     [HarmonyPatch(typeof(PlayerStore), "EndNight")]
     [HarmonyPriority(Priority.Low)]
     internal static class MadScientistNightPatch
@@ -360,9 +546,28 @@ namespace DeepSpaceHextech
             try
             {
                 HextechState state = HextechState.Current;
-                if (__instance == null || state == null || !state.Has("prismatic_mad_scientist")) return;
+                if (__instance == null || state == null) return;
                 List<GameItem> all = __instance.FindAllItem();
                 if (all == null) return;
+
+                // 4 级彩绊【精密智造】：自动修复 1 台受损机器
+                if (HextechSynergy.IsTier4Active(state, "syn_industry"))
+                {
+                    foreach (GameItem item in all)
+                    {
+                        if (item != null && item.IsTag("BROKEN_MACHINE_TAG"))
+                        {
+                            item.DisableTag("BROKEN_MACHINE_TAG", skipValidate: true);
+                            if (HextechUI.Instance != null)
+                                HextechUI.Instance.ShowToast(HextechLoc.T("精密智造 · 自动维修", "Precision Foundry"),
+                                    HextechLoc.T($"已自动免费修复受损机器：{item.GetDisplayName(true)}", $"Auto-repaired: {item.GetDisplayName(true)}"),
+                                    new Color(0.28f, 0.85f, 0.92f));
+                            break;
+                        }
+                    }
+                }
+
+                if (!state.Has("prismatic_mad_scientist")) return;
                 int finished = 0;
                 foreach (GameItem item in all)
                 {

@@ -184,19 +184,26 @@ namespace DeepSpaceHextech
                 long oldValue = Math.Max(1L, item.unitValue);
                 float roll = UnityEngine.Random.value;
                 HextechBalanceConfig bal = HextechBalanceConfig.Current;
-                float jackpotRate = bal.PandoraJackpotChance + (HextechSynergy.IsActive(state, "syn_gambler") ? bal.PandoraSynergyJackpotBonus : 0f);
+                float jackpotRate = bal.PandoraJackpotChance
+                    + (HextechSynergy.IsActive(state, "syn_gambler") ? bal.PandoraSynergyJackpotBonus : 0f)
+                    + (state.Has("quest_void_alchemist") ? 0.05f : 0f);
+                bool voidAwakened = state.IsAwakened("quest_void_alchemist");
                 float gainCutoff = jackpotRate + bal.PandoraGainChance;
-                float lossCutoff = gainCutoff + bal.PandoraLossChance;
+                float lossCutoff = voidAwakened ? 1.01f : (gainCutoff + bal.PandoraLossChance);
                 string outcome;
                 HextechSfx sfx;
                 Color toastColor;
                 if (roll < jackpotRate)
                 {
+                    state.PandoraJackpotsRun++;
+                    if (state.PandoraJackpotsRun >= 5)
+                        HextechCodexStore.UnlockAchievement("ach_pandora_5", "单局潘多拉累计大爆 5 次", "Hit 5 Pandora Jackpots in one run");
+
                     float multiplier = UnityEngine.Random.Range(2.0f, 2.6f);
                     long targetVal = Math.Min(oldValue + 1500L, Math.Max(oldValue + 10L, (long)Mathf.RoundToInt(oldValue * multiplier)));
                     GameItem prize = null;
-                    // 35% 概率在大爆时额外爆出海克斯专属稀世藏品或棱彩盲盒魔方！
-                    if (UnityEngine.Random.value < 0.35f)
+                    // 觉醒【虚空炼金师】必掉藏品或魔方；否则 35% 概率
+                    if (voidAwakened || UnityEngine.Random.value < 0.35f)
                     {
                         string specialId = UnityEngine.Random.value < 0.28f
                             ? HextechItems.PrismCube
@@ -213,6 +220,11 @@ namespace DeepSpaceHextech
                     else
                     {
                         item.SetValue(targetVal);
+                    }
+                    // 隐藏组合技【混沌熔炉】：20% 概率双倍出货（额外空投 1 件稀世藏品或魔方）
+                    if (HextechSynergy.IsComboActive(state, "combo_chaos_forge") && UnityEngine.Random.value < 0.20f)
+                    {
+                        HextechItems.SpawnRandomRelicToShop();
                     }
                     // 25% 额外附赠 1 枚时空重铸芯片到桌面
                     if (UnityEngine.Random.value < 0.25f) HextechItems.SpawnToShop(HextechItems.ReforgeChip);
@@ -260,6 +272,7 @@ namespace DeepSpaceHextech
                 state.LastPandoraMutationDay = day;
                 state.PandoraHasUnclaimedPrize = true;
                 state.RecordStat("prismatic_pandora_pawn", (int)(item.unitValue - oldValue));
+                HextechQuests.Advance("quest_void_alchemist", 1);
                 HextechAudio.Play(sfx);
                 if (HextechUI.Instance != null) HextechUI.Instance.ShowToast("潘多拉突变柜", outcome, toastColor);
             }

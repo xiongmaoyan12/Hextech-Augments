@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace DeepSpaceHextech
 {
-    // 【废土拾荒王】羁绊：每日拾荒次数 +1，且拾荒受伤概率降低 50%
+    // 【废土拾荒王】羁绊：每日拾荒次数 +1，且拾荒受伤概率降低 50%；4 级彩绊【废土领主】免疫重伤
     [HarmonyPatch(typeof(ScavHelper), "GetMaxScavAttempts")]
     [HarmonyPriority(Priority.Low)]
     internal static class ScavengeSynergyAttemptsPatch
@@ -14,10 +14,7 @@ namespace DeepSpaceHextech
         {
             try
             {
-                if (HextechSynergy.IsActive("syn_scavenge"))
-                {
-                    __result += 1;
-                }
+                if (HextechSynergy.IsActive("syn_scavenge")) __result += 1;
             }
             catch (Exception ex) { HextechLog.Error("ScavengeSynergyAttemptsPatch failed.", ex); }
         }
@@ -45,6 +42,11 @@ namespace DeepSpaceHextech
         {
             try
             {
+                if (HextechSynergy.IsTier4Active("syn_scavenge"))
+                {
+                    __result = 0f;
+                    return;
+                }
                 if (HextechSynergy.IsActive("syn_scavenge")) __result *= 0.5f;
             }
             catch (Exception ex) { HextechLog.Error("ScavengeSynergyMajorWoundPatch failed.", ex); }
@@ -73,7 +75,7 @@ namespace DeepSpaceHextech
         }
     }
 
-    // [彩] 赛博信用透支：允许现金透支至 -2000¢
+    // [彩] 赛博信用透支：透支上限随房租成长 min(2000, max(600, 3 * rentValue))
     [HarmonyPatch(typeof(PlayerStore), "CanPay")]
     [HarmonyPriority(Priority.Low)]
     internal static class CyberOverdraftCanPayPatch
@@ -84,17 +86,15 @@ namespace DeepSpaceHextech
             {
                 if (__result || __instance == null) return;
                 if (!HextechEffects.Has("prismatic_cyber_overdraft")) return;
-                int limit = HextechBalanceConfig.Current.CyberOverdraftLimit;
-                if (__instance.playerCash + limit >= price)
-                {
-                    __result = true;
-                }
+                int cap = HextechBalanceConfig.Current.CyberOverdraftLimit;
+                int limit = Mathf.Clamp(__instance.rentValue * 3, 600, cap);
+                if (__instance.playerCash + limit >= price) __result = true;
             }
             catch (Exception ex) { HextechLog.Error("CyberOverdraftCanPayPatch failed.", ex); }
         }
     }
 
-    // [彩] 赛博信用透支每日负余额利息 + 实时 Toast 提醒
+    // [彩] 赛博信用透支每日负余额利息（双卡联动【深渊资本】利息减半）
     [HarmonyPatch(typeof(PlayerStore), "BeginDay")]
     [HarmonyPriority(Priority.Low)]
     internal static class OverdraftDailyInterestPatch
@@ -107,18 +107,22 @@ namespace DeepSpaceHextech
                 if (__instance.playerCash < 0)
                 {
                     int debt = -__instance.playerCash;
-                    int fee = Mathf.Max(5, Mathf.RoundToInt(debt * HextechBalanceConfig.Current.CyberOverdraftDailyInterest));
+                    float rate = HextechBalanceConfig.Current.CyberOverdraftDailyInterest;
+                    if (HextechSynergy.IsComboActive("combo_abyss_capital")) rate *= 0.5f;
+                    int fee = Mathf.Clamp(Mathf.RoundToInt(debt * rate), 5, 120);
                     __instance.playerCash -= fee;
                     if (HextechState.Current != null) HextechState.Current.RecordStat("prismatic_cyber_overdraft", -fee);
                     if (HextechUI.Instance != null)
-                        HextechUI.Instance.ShowToast("赛博信用透支", $"当前透支 {debt}¢，扣除今日利息 -{fee}¢", new Color(1f, 0.72f, 0.22f));
+                        HextechUI.Instance.ShowToast(HextechLoc.T("赛博信用透支", "Cyber Overdraft"),
+                            HextechLoc.T($"当前透支 {debt}¢，扣除今日利息 -{fee}¢", $"Debt {debt}¢, daily interest -{fee}¢"),
+                            new Color(1f, 0.72f, 0.22f));
                 }
             }
             catch (Exception ex) { HextechLog.Error("OverdraftDailyInterestPatch failed.", ex); }
         }
     }
 
-    // 【黑市霸主】羁绊：改标/黑市交易额外 +15% 利润 + 【鉴宝宗师】精准交易额外 +2 派系声望
+    // 【黑市霸主(2/4)】羁绊 + 【鉴宝宗师(2)】羁绊（接入 TradeBonusGuard 防拖上拖下刷钱）
     [HarmonyPatch(typeof(StoreReputation), "OnItemTraded")]
     [HarmonyPriority(Priority.Low)]
     internal static class SynergyTradeBonusPatch
@@ -129,26 +133,29 @@ namespace DeepSpaceHextech
             {
                 if (!PlayerStore.HasInstance || value <= 0) return;
                 PlayerStore store = PlayerStore.Instance;
+                HextechState state = HextechState.Current;
+                if (state == null) return;
+                if (!TradeBonusGuard.BeginOrContinueTrade(gameItem, isPlayerSold, value)) return;
 
-                if (HextechSynergy.IsActive("syn_appraisal") && originalValue > 0 && !string.IsNullOrEmpty(factionId))
+                if (HextechSynergy.IsActive(state, "syn_appraisal") && originalValue > 0 && !string.IsNullOrEmpty(factionId))
                 {
                     float diff = Mathf.Abs(value - originalValue) / (float)originalValue;
-                    if (diff <= 0.12f)
-                    {
-                        StoreReputation.ModReputation(factionId, 2, false);
-                    }
+                    if (diff <= 0.16f) StoreReputation.ModReputation(factionId, 2, false);
                 }
 
-                if (isPlayerSold && HextechSynergy.IsActive("syn_blackmarket") && gameItem != null)
+                if (isPlayerSold && HextechSynergy.IsActive(state, "syn_blackmarket") && gameItem != null)
                 {
                     bool isBlackOrFake = VendingMachineHelper.IsMislabelled(gameItem)
                         || (!string.IsNullOrEmpty(factionId) && factionId.IndexOf("BM", StringComparison.OrdinalIgnoreCase) >= 0);
                     if (isBlackOrFake)
                     {
-                        int bonus = Mathf.Clamp(Mathf.RoundToInt(value * 0.15f), 5, 200);
-                        store.playerCash += bonus;
-                        if (HextechUI.Instance != null)
-                            HextechUI.Instance.ShowToast("羁绊 · 黑市霸主", $"黑市/改标额外收益 +{bonus}¢", new Color(0.82f, 0.45f, 1f));
+                        float rate = HextechSynergy.IsTier4Active(state, "syn_blackmarket") ? 0.30f : 0.15f;
+                        int req = Mathf.Clamp(Mathf.RoundToInt(value * rate), 5, 240);
+                        int bonus = TradeBonusGuard.GrantCappedBonus(store, "syn_blackmarket", req);
+                        if (bonus > 0 && HextechUI.Instance != null)
+                            HextechUI.Instance.ShowToast(HextechLoc.T("羁绊 · 黑市霸主", "Synergy · Underworld"),
+                                HextechLoc.T($"黑市/改标额外收益 +{bonus}¢", $"Illicit deal bonus +{bonus}¢"),
+                                new Color(0.82f, 0.45f, 1f));
                     }
                 }
             }

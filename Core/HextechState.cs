@@ -13,6 +13,14 @@ namespace DeepSpaceHextech
     }
 
     [Serializable]
+    public sealed class QuestProgressEntry
+    {
+        public string AugmentId = string.Empty;
+        public int Progress;
+        public bool Awakened;
+    }
+
+    [Serializable]
     public sealed class HextechState
     {
         public const string StorageKey = "deepspace.hextech.state";
@@ -46,7 +54,7 @@ namespace DeepSpaceHextech
         public string MirroredAugmentId = string.Empty;
         public List<AugmentStatEntry> Stats = new List<AugmentStatEntry>();
 
-        // v1.1.0 新增：空间站奇遇 / 海克斯重铸 / 锻造器小属性 / 契约杀手悬赏 / 周期道具
+        // v1.1.0 字段
         public string PortalId = "portal_standard";
         public bool PortalChosen;
         public int OffersCompletedCount;
@@ -62,6 +70,37 @@ namespace DeepSpaceHextech
         public int LastAnvilGiftDay = -1;
         public bool DevilPawnRentApplied;
         public int DevilPawnStacks;
+
+        // v2.0.0 新增：觉醒进度 / 房租线性基数 / 战争之王日上限 / 3大灵魂卡 / 市场事件 / 纹章 / 组合技 / 成就
+        public List<QuestProgressEntry> QuestProgress = new List<QuestProgressEntry>();
+        public int BaseRentWithoutMod;
+        public int LordOfWarDropsToday;
+        public int LordOfWarDropDay = -1;
+        public int LedgerInsightPoints;
+        public int LeaseContractType;        // 0=无, 1=锁租不涨, 2=减租20%禁刷3天, 3=延期2天手续费60¢
+        public int LeaseExpireDay;
+        public int LeaseSignedDay = -1;
+        public int RefreshLockedUntilDay;
+        public int GrayVaultStoredValue;     // 灰色仓储待洗白价值
+        public int ActiveMarketEvent;        // 0=无, 1=海盗围城, 2=能源危机, 3=古董鉴赏周
+        public int MarketEventEndDay;
+        public int NextMarketEventDay = 7;
+        public bool MerchantAvailable;
+        public int MerchantExpireDay;
+        public List<string> MerchantStockIds = new List<string>();
+        public List<int> MerchantStockPrices = new List<int>();
+        public List<bool> MerchantStockBought = new List<bool>();
+        public string ActiveEmblemCategory = string.Empty;
+        public List<string> NotifiedCombos = new List<string>();
+        public List<string> UnlockedAchievements = new List<string>();
+        public int PandoraJackpotsRun;
+        public int CrimeFreeInspectionsRun;
+
+        // v2.1.0 空间站互动奇遇事件状态
+        public int NextStoryEventDay = 4;
+        public List<string> SeenStoryEvents = new List<string>();
+        public int OverloadPowerEndDay = -1;
+        public bool SlotRentDiscountPending;
 
         public static void Load(PlayerStore store, bool reset)
         {
@@ -108,6 +147,28 @@ namespace DeepSpaceHextech
             return (!string.IsNullOrEmpty(MirroredAugmentId) && MirroredAugmentId == id) ? 2 : 1;
         }
 
+        public QuestProgressEntry GetOrCreateQuest(string id)
+        {
+            if (QuestProgress == null) QuestProgress = new List<QuestProgressEntry>();
+            for (int i = 0; i < QuestProgress.Count; i++)
+            {
+                if (QuestProgress[i] != null && QuestProgress[i].AugmentId == id) return QuestProgress[i];
+            }
+            QuestProgressEntry entry = new QuestProgressEntry { AugmentId = id };
+            QuestProgress.Add(entry);
+            return entry;
+        }
+
+        public bool IsAwakened(string id)
+        {
+            if (QuestProgress == null || string.IsNullOrEmpty(id)) return false;
+            for (int i = 0; i < QuestProgress.Count; i++)
+            {
+                if (QuestProgress[i] != null && QuestProgress[i].AugmentId == id) return QuestProgress[i].Awakened;
+            }
+            return false;
+        }
+
         public void RecordStat(string id, int cashDelta = 0)
         {
             if (string.IsNullOrEmpty(id)) return;
@@ -134,9 +195,9 @@ namespace DeepSpaceHextech
                 AugmentStatEntry e = Stats[i];
                 if (e != null && e.AugmentId == id && (e.Triggers > 0 || e.CashEarned != 0))
                 {
-                    if (e.CashEarned > 0) return $"已触发 {e.Triggers} 次 · 累计增收 +{e.CashEarned}¢";
-                    if (e.CashEarned < 0) return $"已触发 {e.Triggers} 次 · 累计支出 {e.CashEarned}¢";
-                    return $"已触发 {e.Triggers} 次";
+                    if (e.CashEarned > 0) return HextechLoc.T($"已触发 {e.Triggers} 次 · 累计增收 +{e.CashEarned}¢", $"Triggered {e.Triggers}x · +{e.CashEarned}¢");
+                    if (e.CashEarned < 0) return HextechLoc.T($"已触发 {e.Triggers} 次 · 累计支出 {e.CashEarned}¢", $"Triggered {e.Triggers}x · {e.CashEarned}¢");
+                    return HextechLoc.T($"已触发 {e.Triggers} 次", $"Triggered {e.Triggers}x");
                 }
             }
             return string.Empty;
@@ -149,6 +210,14 @@ namespace DeepSpaceHextech
             if (OfferFreeRefreshes == null) OfferFreeRefreshes = new List<int>();
             if (PendingRewardJson == null) PendingRewardJson = new List<string>();
             if (Stats == null) Stats = new List<AugmentStatEntry>();
+            if (QuestProgress == null) QuestProgress = new List<QuestProgressEntry>();
+            if (MerchantStockIds == null) MerchantStockIds = new List<string>();
+            if (MerchantStockPrices == null) MerchantStockPrices = new List<int>();
+            if (MerchantStockBought == null) MerchantStockBought = new List<bool>();
+            if (NotifiedCombos == null) NotifiedCombos = new List<string>();
+            if (UnlockedAchievements == null) UnlockedAchievements = new List<string>();
+            if (SeenStoryEvents == null) SeenStoryEvents = new List<string>();
+            if (NextStoryEventDay <= 0) NextStoryEventDay = Math.Max(4, StoreStation.GetDayCounter() + 3);
             while (OfferFreeRefreshes.Count < OfferIds.Count) OfferFreeRefreshes.Add(0);
             if (RefreshBaseCost < 50) RefreshBaseCost = 50;
             if (ScavengerLuck < 0) ScavengerLuck = 0;
@@ -158,11 +227,118 @@ namespace DeepSpaceHextech
             if (MirroredAugmentId == null) MirroredAugmentId = string.Empty;
             if (string.IsNullOrEmpty(PortalId)) PortalId = "portal_standard";
             if (BountyFactionId == null) BountyFactionId = string.Empty;
+            if (ActiveEmblemCategory == null) ActiveEmblemCategory = string.Empty;
             if (ReforgesLeft < 0) ReforgesLeft = 0;
             if (AnvilStacks < 0) AnvilStacks = 0;
             if (AnvilStacks > 10) AnvilStacks = 10;
-            // v1.0.0 老存档无缝升级：如果已有选卡则默认不再重复弹开局奇遇
+            if (LedgerInsightPoints < 0) LedgerInsightPoints = 0;
+            if (LedgerInsightPoints > 3) LedgerInsightPoints = 3;
+            if (NextMarketEventDay <= 0) NextMarketEventDay = Math.Max(7, StoreStation.GetDayCounter() + 5);
             if (SelectedIds.Count > 0 && !PortalChosen) PortalChosen = true;
+        }
+    }
+
+    /// <summary>
+    /// 跨存档海克斯全图鉴与里程碑收集记录（基于 Unity PlayerPrefs，零 System.IO，保持 caps=none 绿标）。
+    /// 仅用于观赏与图鉴点亮，绝不发放跨档经济优势。
+    /// </summary>
+    internal static class HextechCodexStore
+    {
+        private const string DiscoveredKey = "deepspace.hextech.codex.discovered";
+        private const string AchievementsKey = "deepspace.hextech.codex.achievements";
+        private static HashSet<string> discovered;
+        private static HashSet<string> achievements;
+
+        private static void EnsureLoaded()
+        {
+            if (discovered == null)
+            {
+                discovered = new HashSet<string>();
+                string raw = PlayerPrefs.GetString(DiscoveredKey, string.Empty);
+                if (!string.IsNullOrEmpty(raw))
+                {
+                    foreach (string s in raw.Split('|'))
+                        if (!string.IsNullOrEmpty(s)) discovered.Add(s);
+                }
+            }
+            if (achievements == null)
+            {
+                achievements = new HashSet<string>();
+                string raw = PlayerPrefs.GetString(AchievementsKey, string.Empty);
+                if (!string.IsNullOrEmpty(raw))
+                {
+                    foreach (string s in raw.Split('|'))
+                        if (!string.IsNullOrEmpty(s)) achievements.Add(s);
+                }
+            }
+        }
+
+        public static void MarkDiscovered(string id)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(id)) return;
+                EnsureLoaded();
+                if (discovered.Add(id))
+                {
+                    PlayerPrefs.SetString(DiscoveredKey, string.Join("|", discovered));
+                    PlayerPrefs.Save();
+                }
+            }
+            catch { }
+        }
+
+        public static bool IsDiscovered(string id)
+        {
+            EnsureLoaded();
+            return !string.IsNullOrEmpty(id) && discovered.Contains(id);
+        }
+
+        public static int DiscoveredCount()
+        {
+            EnsureLoaded();
+            return discovered.Count;
+        }
+
+        public static bool UnlockAchievement(string achId, string titleZh, string titleEn)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(achId)) return false;
+                EnsureLoaded();
+                bool firstEver = achievements.Add(achId);
+                if (firstEver)
+                {
+                    PlayerPrefs.SetString(AchievementsKey, string.Join("|", achievements));
+                    PlayerPrefs.Save();
+                }
+                HextechState state = HextechState.Current;
+                bool firstInRun = state != null && !state.UnlockedAchievements.Contains(achId);
+                if (firstInRun) state.UnlockedAchievements.Add(achId);
+                if (firstInRun || firstEver)
+                {
+                    HextechAudio.Play(HextechSfx.PandoraJackpot);
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(
+                            HextechLoc.T("★ 海克斯里程碑达成！", "★ Hextech Milestone!"),
+                            HextechLoc.T(titleZh, titleEn),
+                            new Color(0.95f, 0.80f, 0.35f));
+                }
+                return firstInRun;
+            }
+            catch { return false; }
+        }
+
+        public static bool HasAchievement(string achId)
+        {
+            EnsureLoaded();
+            return !string.IsNullOrEmpty(achId) && achievements.Contains(achId);
+        }
+
+        public static int AchievementCount()
+        {
+            EnsureLoaded();
+            return achievements.Count;
         }
     }
 

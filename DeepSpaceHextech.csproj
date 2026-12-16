@@ -7,8 +7,8 @@
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <Deterministic>true</Deterministic>
     <Nullable>disable</Nullable>
-    <Version>1.1.0</Version>
-    <DefaultItemExcludes>$(DefaultItemExcludes);tools\**;workshop_*\**</DefaultItemExcludes>
+    <Version>2.1.0</Version>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tools\**;workshop_*\**;_gh_sync\**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="0Harmony"><HintPath>D:\Steam\steamapps\common\Probably Stolen\Probably Stolen_Data\Managed\0Harmony.dll</HintPath><Private>false</Private></Reference>

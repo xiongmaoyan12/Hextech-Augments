@@ -28,7 +28,7 @@ namespace DeepSpaceHextech
             new HextechCard("gold_vip_client", "VIP 客户", HextechQuality.Gold, "派系与生存", "每天至少出现一位高消费或稀有物品顾客。"),
             new HextechCard("prismatic_tycoon", "商业奇才", HextechQuality.Prismatic, "派系与生存", "高声望派系每天带来分红，并小幅减免周租金。"),
 
-            new HextechCard("gold_compound_interest", "利滚利", HextechQuality.Gold, "经济与豪赌", "每天结算时获得现金余额 3% 的利息，最多 300。"),
+            new HextechCard("gold_compound_interest", "利滚利", HextechQuality.Gold, "经济与豪赌", "每天结算时获得净现金余额 3% 的利息，最多 300（负余额不计息）。"),
             new HextechCard("gold_landlord_bane", "房东克星", HextechQuality.Gold, "经济与豪赌", "立即返还周租金 40%，下次租金涨幅减半。"),
             new HextechCard("prismatic_all_in", "豪赌一把", HextechQuality.Prismatic, "经济与豪赌", "获得租金 1.5 倍启动金；未来 5 天强制支付双倍保护费。"),
             new HextechCard("prismatic_pandora_pawn", "潘多拉的当铺", HextechQuality.Prismatic, "经济与豪赌", "解锁 4×3 单物品槽；打烊突变，次日开奖。"),
@@ -40,26 +40,38 @@ namespace DeepSpaceHextech
             new HextechCard("gold_scrap_alchemy", "废料炼金", HextechQuality.Gold, "拾荒与废料", "废料在熔炼或拆解时价值提高 40%。"),
             new HextechCard("prismatic_scavenger_3", "拾荒者 III", HextechQuality.Prismatic, "拾荒与废料", "每日拾荒运势 +15%～30%，并保底额外掉落稀有废料。"),
             new HextechCard("gold_gene_mutator", "基因突变师", HextechQuality.Gold, "工业与育种", "水产养殖与老鼠育种每日额外恢复健康并提升成长品质，产出收益提高。"),
-            new HextechCard("prismatic_cyber_overdraft", "赛博信用透支", HextechQuality.Prismatic, "经济与整活", "允许现金余额透支至 -2000¢ 而不受资金不足限制（负余额期间每日收取 5% 利息）。"),
+            new HextechCard("prismatic_cyber_overdraft", "赛博信用透支", HextechQuality.Prismatic, "经济与整活", "允许透支至 min(2000¢, 3×周租金)，负余额日息 5% 且禁用赊账刷新/重铸。"),
             new HextechCard("prismatic_mirror_cloner", "镜像复制器", HextechQuality.Prismatic, "经济与整活", "立刻随机复制你当前已拥有的 1 个白银或黄金海克斯，使其核心收益直接大幅叠加！"),
 
             // v1.1.0 枪匠与造子弹专属（4）
             new HextechCard("silver_handy_refurbish", "巧手翻新", HextechQuality.Silver, "工业与枪匠", "破损枪械翻新/维修成功率 +25%，翻新后额外提升估值。"),
             new HextechCard("gold_gunsmith_artisan", "军工匠人", HextechQuality.Gold, "工业与枪匠", "交付枪械定制订单或卖出改装枪械时，额外获得 +20% 赏金（单单封顶 +350¢）。"),
             new HextechCard("gold_ammo_magician", "弹盒魔术师", HextechQuality.Gold, "黑市与枪匠", "打包弹药盒混装/少装被顾客识破的概率降低 35%，合规满装弹盒售价 +15%。"),
-            new HextechCard("prismatic_lord_of_war", "战争之王", HextechQuality.Prismatic, "工业与枪匠", "卖出枪械/弹药盒或完成订单时，25% 概率额外获得同口径弹药或配件，拆解返还更多零件。"),
+            new HextechCard("prismatic_lord_of_war", "战争之王", HextechQuality.Prismatic, "工业与枪匠", "卖出 ≥100¢ 枪械或弹药盒时，25% 概率额外掉出战利品（每日上限 2 次）。"),
 
             // v1.1.0 LOL 斗魂竞技场（海斗）经典魔改（5）
             new HextechCard("prismatic_transmute_chaos", "质变：混沌", HextechQuality.Prismatic, "经济与整活", "立刻随机获得 2 张其他海克斯符文（不占上限，全池纯随机，包含一切可能！）。"),
-            new HextechCard("prismatic_jeweled_gauntlet", "珠光护手", HextechQuality.Prismatic, "柜台与鉴宝", "所有交易利润有 25% 概率触发「商业暴击」（利润 ×1.5，单笔额外收益封顶 +400¢）。"),
-            new HextechCard("prismatic_ominous_pact", "不祥契约", HextechQuality.Prismatic, "经济与整活", "现金越少（含透支），交易利润与砍价率越高（最高 +35%）；现金低于 200¢ 时免当日电费。"),
-            new HextechCard("gold_contract_killer", "契约杀手", HextechQuality.Gold, "派系与社交", "每天开局随机悬赏 1 个空间站派系，当天与该派系每笔交易额外赏金 +25%（单笔封顶 +200¢）。"),
+            new HextechCard("prismatic_jeweled_gauntlet", "珠光护手", HextechQuality.Prismatic, "柜台与鉴宝", "卖出商品有 25% 概率触发「商业暴击」（+50% 额外奖金，每件物品仅触发 1 次）。"),
+            new HextechCard("prismatic_ominous_pact", "不祥契约", HextechQuality.Prismatic, "经济与整活", "现金越少（含透支），卖货利润越高（最高 +35%）；现金低于 200¢ 时免当日电费。"),
+            new HextechCard("gold_contract_killer", "契约杀手", HextechQuality.Gold, "派系与社交", "每天开局随机悬赏 1 个空间站派系，当天与该派系交易额外赏金 +25%（封顶 +200¢）。"),
             new HextechCard("prismatic_fortune_anvil", "财运锻造器", HextechQuality.Prismatic, "经济与整活", "立刻及之后每 3 天赠送 1 个「海克斯属性锻造器」，消耗可永久随机叠加店铺小属性（最多 10 次）。"),
 
             // v1.1.0 高风险整活与专属道具流（3）
-            new HextechCard("prismatic_devil_pawn", "恶魔当票", HextechQuality.Prismatic, "经济与整活", "立刻额外触发 1 次海克斯三选一（直接连拿两张！）；代价：每周房租永久 +15%。"),
+            new HextechCard("prismatic_devil_pawn", "恶魔当票", HextechQuality.Prismatic, "经济与整活", "立刻额外触发 1 次海克斯三选一（直接连拿两张！）；代价：每周房租线性 +15%。"),
             new HextechCard("prismatic_mad_scientist", "疯狂科学家", HextechQuality.Prismatic, "工业与产线", "每夜打烊时，运行中的机器有 40% 概率瞬间完工，但有 10% 概率过载损坏。"),
-            new HextechCard("silver_hextech_collector", "海克斯收藏家", HextechQuality.Silver, "经济与整活", "立刻获得 1 枚「海克斯刷新币」，之后每 5 天再赠送 1 枚（可自动抵扣付费刷新或高价卖出）。")
+            new HextechCard("silver_hextech_collector", "海克斯收藏家", HextechQuality.Silver, "经济与整活", "立刻获得 1 枚「海克斯刷新币」，之后每 5 天再赠送 1 枚（可自动抵扣付费刷新或高价卖出）。"),
+
+            // v2.0.0 任务觉醒系列（5）
+            new HextechCard("quest_appraisal_master", "【觉醒】鉴宝学徒", HextechQuality.Silver, "柜台与鉴宝", "精准鉴定容错 +10%。【任务】累计 10 次精准交易后觉醒：精准交易额外 +12% 现金并空投「黄金算盘芯片」。"),
+            new HextechCard("quest_blackmarket_broker", "【觉醒】黑市新兵", HextechQuality.Silver, "黑市与走私", "犯罪证据积累 -15%。【任务】治安搜查零罚款过关 3 次后觉醒：黑市/改标售价 +20% 并空投「黑市豁免令」。"),
+            new HextechCard("quest_arms_tycoon", "【觉醒】弹药匠人", HextechQuality.Gold, "工业与枪匠", "枪械/弹盒售价 +10%。【任务】累计卖出 15 件枪械或弹盒后觉醒：额外 +20% 军火赏金且加工提速。"),
+            new HextechCard("quest_void_alchemist", "【觉醒】潘多拉信徒", HextechQuality.Gold, "经济与豪赌", "潘多拉大爆率 +5%。【任务】潘多拉柜累计突变 5 次后觉醒：移除废铁惩罚，大爆必掉稀世藏品或魔方。"),
+            new HextechCard("quest_wasteland_king", "【觉醒】拾荒学徒", HextechQuality.Silver, "拾荒与废料", "每日拾荒运势 +5%。【任务】累计完成 12 次拾荒后觉醒：废料拆解/售卖 +30% 并空投「星际走私者罗盘」。"),
+
+            // v2.0.0 深空当铺灵魂原创 3 卡（看货 / 交租 / 藏赃）
+            new HextechCard("gold_spread_ledger", "差价账簿", HextechQuality.Gold, "柜台与鉴宝", "低买高卖赚取高额价差时攒「识破点」（最多 3 点）；每点可在 F8 兑换 100¢ 奖金或免除 1 次砍价离场。"),
+            new HextechCard("prismatic_floating_lease", "浮动租约", HextechQuality.Prismatic, "经济与豪赌", "每周可在 F8 签 1 次对赌租约：锁定本周不涨租 / 减租 20%(禁刷3天) / 延期 2 天交租(手续费 60¢)。"),
+            new HextechCard("gold_gray_vault", "灰色仓储", HextechQuality.Gold, "黑市与走私", "赃物交易自动转入安全暗格洗白，每日自动结算 25% 洁净现金；治安搜查时罚款直接减免 35%。")
         };
 
         public static IList<HextechCard> All { get { return Cards.AsReadOnly(); } }

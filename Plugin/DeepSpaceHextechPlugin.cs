@@ -18,7 +18,7 @@ namespace DeepSpaceHextech
         public void Init(ModManifest manifest)
         {
             HextechItems.RegisterHooks();
-            HextechLog.Info("Hextech Augments v1.1.0 initialized.");
+            HextechLog.Info("Hextech Augments v2.1.0 initialized.");
         }
 
         public void OnEnable()
@@ -63,6 +63,8 @@ namespace DeepSpaceHextech
         private float offerReadyAt;
         private bool offerQueued;
         private bool portalQueued;
+        private bool storyEventQueued;
+        private HextechStoryEvent pendingStoryEvent;
         private string pendingReforgeTargetId;
 
         public HextechSettings Settings { get; private set; }
@@ -138,6 +140,7 @@ namespace DeepSpaceHextech
                 }
                 TryOpenQueuedPortal();
                 TryOpenQueuedOffer();
+                TryOpenQueuedStoryEvent();
             }
             catch (Exception ex) { HextechLog.Error("Update failed safely.", ex); }
         }
@@ -224,6 +227,19 @@ namespace DeepSpaceHextech
                     OpenNewOffer(state, day);
                     QueueOffer(1.25f);
                 }
+                else if (Settings.EnableStoryEvents.Value && day >= state.NextStoryEventDay && day != state.NextOfferDay && !state.OfferOpen && !offerQueued && !portalQueued)
+                {
+                    HextechStoryEvent evt = HextechEvents.RollEvent(state);
+                    if (evt != null)
+                    {
+                        state.NextStoryEventDay = day + UnityEngine.Random.Range(5, 7);
+                        if (!evt.Repeatable && !state.SeenStoryEvents.Contains(evt.Id))
+                            state.SeenStoryEvents.Add(evt.Id);
+                        pendingStoryEvent = evt;
+                        storyEventQueued = true;
+                        offerReadyAt = Time.unscaledTime + 1.4f;
+                    }
+                }
                 state.Save();
             }
             catch (Exception ex) { HextechLog.Error("Day-start effects failed safely.", ex); }
@@ -270,6 +286,7 @@ namespace DeepSpaceHextech
                 }
                 else if (replacementIndex >= 0) state.SelectedIds.RemoveAt(replacementIndex);
                 state.SelectedIds.Add(id);
+                HextechCodexStore.MarkDiscovered(id);
                 state.OfferOpen = false;
                 state.OfferIds.Clear();
                 state.OfferFreeRefreshes.Clear();
@@ -292,6 +309,7 @@ namespace DeepSpaceHextech
                         HextechCard bonusCard = chaosPool[k];
                         if (bonusCard.Id == "prismatic_transmute_chaos" || bonusCard.Id == "prismatic_devil_pawn") continue;
                         state.SelectedIds.Add(bonusCard.Id);
+                        HextechCodexStore.MarkDiscovered(bonusCard.Id);
                         HextechEffects.OnCardChosen(bonusCard, state, day);
                         granted++;
                         if (HextechUI.Instance != null)
@@ -347,6 +365,7 @@ namespace DeepSpaceHextech
                 }
 
                 HextechEffects.OnCardChosen(card, state, day);
+                HextechSynergy.CheckNewCombosAndTier4(state);
                 state.Save();
                 HextechAudio.Play(HextechSfx.CardSelect);
 
@@ -404,9 +423,27 @@ namespace DeepSpaceHextech
                 }
                 else
                 {
+                    int today = CurrentDay();
+                    if (state.RefreshLockedUntilDay >= today)
+                    {
+                        if (HextechUI.Instance != null)
+                            HextechUI.Instance.ShowToast(HextechLoc.T("租约禁用刷新", "Reroll Locked"),
+                                HextechLoc.T($"浮动租约生效中，第 {state.RefreshLockedUntilDay + 1} 天解锁刷新。", $"Lease active. Unlocks on Day {state.RefreshLockedUntilDay + 1}."),
+                                new Color(0.95f, 0.45f, 0.35f));
+                        return;
+                    }
                     PlayerStore store = PlayerStore.Instance;
                     int cost = Mathf.Clamp(state.RefreshBaseCost, 50, 1000000);
-                    if (store == null || !store.CanPay(cost)) return;
+                    if (HextechSynergy.IsTier4Active(state, "syn_gambler")) cost = Math.Max(25, cost / 2);
+                    // 负余额禁止赊账付费刷新！
+                    if (store == null || store.playerCash < cost)
+                    {
+                        if (HextechUI.Instance != null)
+                            HextechUI.Instance.ShowToast(HextechLoc.T("净现金不足", "Need Positive Cash"),
+                                HextechLoc.T($"需要 {cost}¢ 净现金（不可透支赊账刷新）。", $"Need {cost}¢ cash (no overdraft reroll)."),
+                                new Color(0.95f, 0.35f, 0.35f));
+                        return;
+                    }
                     float waiveChance = 0f;
                     if (Has("prismatic_prism_ticket")) waiveChance += HextechBalanceConfig.Current.PrismTicketFreeRefreshChance;
                     if (HextechSynergy.IsActive(state, "syn_gambler")) waiveChance += 0.10f;
@@ -416,7 +453,9 @@ namespace DeepSpaceHextech
                     {
                         state.RecordStat("prismatic_prism_ticket", cost);
                         if (HextechUI.Instance != null)
-                            HextechUI.Instance.ShowToast("刷新免单！", $"本次刷新免单，省下 {cost}¢", new Color(0.82f, 0.45f, 1f));
+                            HextechUI.Instance.ShowToast(HextechLoc.T("刷新免单！", "Free Reroll!"),
+                                HextechLoc.T($"本次刷新免单，省下 {cost}¢", $"Saved {cost}¢ on reroll"),
+                                new Color(0.82f, 0.45f, 1f));
                     }
                     paid = !waived;
                     if (paid) state.PaidRefreshThisOffer = true;
@@ -542,6 +581,31 @@ namespace DeepSpaceHextech
             HextechAudio.Play(HextechSfx.OfferOpen);
         }
 
+        private void TryOpenQueuedStoryEvent()
+        {
+            if (!storyEventQueued || pendingStoryEvent == null || Time.unscaledTime < offerReadyAt || HextechUI.Instance == null) return;
+            StartOfDayUIManager morning = StartOfDayUIManager.Instance;
+            if (morning != null && morning.UIPanel != null && morning.UIPanel.activeInHierarchy) return;
+            storyEventQueued = false;
+            HextechUI.Instance.ShowStoryEvent(pendingStoryEvent);
+            HextechAudio.Play(HextechSfx.OfferOpen);
+        }
+
+        public void OnSelectStoryEventOption(HextechStoryEvent evt, HextechEventOption opt)
+        {
+            try
+            {
+                HextechState state = EnsureState();
+                if (state == null || !PlayerStore.HasInstance || opt == null) return;
+                if (!HextechEvents.IsOptionUnlocked(opt, state)) return;
+                pendingStoryEvent = null;
+                if (HextechUI.Instance != null) HextechUI.Instance.CloseOffer();
+                if (opt.OnSelect != null) opt.OnSelect(state, PlayerStore.Instance, CurrentDay());
+                state.Save();
+            }
+            catch (Exception ex) { HextechLog.Error("OnSelectStoryEventOption failed.", ex); }
+        }
+
         public void OnChoosePortal(string portalId)
         {
             try
@@ -578,7 +642,91 @@ namespace DeepSpaceHextech
             HextechState state = HextechState.Current;
             if (state == null || !state.Has(id) || state.OfferOpen) return false;
             if (HextechItems.CountOwnedItem(HextechItems.ReforgeChip) > 0) return true;
-            return state.ReforgesLeft > 0 && PlayerStore.HasInstance && PlayerStore.Instance.CanPay(300);
+            // 负余额禁止赊账重铸，需持有 300¢ 净现金
+            return state.ReforgesLeft > 0 && PlayerStore.HasInstance && PlayerStore.Instance.playerCash >= 300;
+        }
+
+        public void SignFloatingLease(int contractType)
+        {
+            try
+            {
+                HextechState state = EnsureState();
+                if (state == null || !PlayerStore.HasInstance || !state.Has("prismatic_floating_lease")) return;
+                int day = CurrentDay();
+                if (state.LeaseSignedDay >= 0 && day - state.LeaseSignedDay < 7)
+                {
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(HextechLoc.T("本周已签约", "Already Signed"),
+                            HextechLoc.T("每 7 天最多签署一次浮动租约。", "Can sign 1 Floating Lease every 7 days."),
+                            new Color(0.95f, 0.45f, 0.35f));
+                    return;
+                }
+                PlayerStore store = PlayerStore.Instance;
+                if (contractType == 1)
+                {
+                    state.LeaseContractType = 1;
+                    state.LeaseSignedDay = day;
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(HextechLoc.T("浮动租约 · 锁租协议", "Floating Lease: Freeze"),
+                            HextechLoc.T("下次涨租已锁定为 0%！", "Next rent hike locked at 0%!"),
+                            new Color(0.32f, 0.88f, 0.72f));
+                }
+                else if (contractType == 2)
+                {
+                    state.LeaseContractType = 2;
+                    state.LeaseSignedDay = day;
+                    state.RefreshLockedUntilDay = day + 3;
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(HextechLoc.T("浮动租约 · 减租 20%", "Floating Lease: -20% Rent"),
+                            HextechLoc.T("下次租金减免 20%（代价：3 天内禁用付费刷新）", "-20% next rent (Cost: no paid rerolls for 3 days)"),
+                            new Color(0.95f, 0.78f, 0.35f));
+                }
+                else if (contractType == 3)
+                {
+                    if (store.playerCash < 60)
+                    {
+                        if (HextechUI.Instance != null)
+                            HextechUI.Instance.ShowToast(HextechLoc.T("手续费不足", "Need 60¢ Fee"),
+                                HextechLoc.T("延期 2 天交租需要 60¢ 固定手续费。", "Delaying rent by 2 days costs a flat 60¢ fee."),
+                                new Color(0.95f, 0.35f, 0.35f));
+                        return;
+                    }
+                    store.playerCash -= 60;
+                    int cushion = Mathf.Clamp(store.rentValue / 2, 100, 1500);
+                    store.playerCash += cushion;
+                    state.LeaseContractType = 3;
+                    state.LeaseExpireDay = day + 2;
+                    state.LeaseSignedDay = day;
+                    state.RecordStat("prismatic_floating_lease", -60);
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(HextechLoc.T("浮动租约 · 应急垫付 2 天", "Floating Lease: 2d Bridge"),
+                            HextechLoc.T($"支付 60¢ 手续费，房东先行垫付 {cushion}¢ 周转（2 天后无息归还）！",
+                                $"Paid 60¢ fee. Received {cushion}¢ rent bridge (repaid in 2 days)!"),
+                            new Color(0.28f, 0.82f, 0.96f));
+                }
+                HextechAudio.Play(HextechSfx.CardSelect);
+                state.Save(store);
+            }
+            catch (Exception ex) { HextechLog.Error("SignFloatingLease failed.", ex); }
+        }
+
+        public void RedeemLedgerInsight()
+        {
+            try
+            {
+                HextechState state = EnsureState();
+                if (state == null || !PlayerStore.HasInstance || state.LedgerInsightPoints <= 0) return;
+                state.LedgerInsightPoints--;
+                PlayerStore.Instance.playerCash += 100;
+                state.RecordStat("gold_spread_ledger", 100);
+                HextechAudio.Play(HextechSfx.PandoraGain);
+                if (HextechUI.Instance != null)
+                    HextechUI.Instance.ShowToast(HextechLoc.T("差价账簿兑现", "Spread Ledger Redeemed"),
+                        HextechLoc.T($"消耗 1 点识破点，获得 +100¢（剩余 {state.LedgerInsightPoints}/3）", $"Spent 1 Insight for +100¢ ({state.LedgerInsightPoints}/3 left)"),
+                        new Color(0.95f, 0.80f, 0.35f));
+                state.Save();
+            }
+            catch (Exception ex) { HextechLog.Error("RedeemLedgerInsight failed.", ex); }
         }
 
         public void OnReforgeCard(string id)
@@ -592,7 +740,7 @@ namespace DeepSpaceHextech
                 bool usedChip = HextechItems.ConsumeOwnedItem(HextechItems.ReforgeChip);
                 if (!usedChip)
                 {
-                    if (state.ReforgesLeft <= 0 || !PlayerStore.HasInstance || !PlayerStore.Instance.CanPay(300)) return;
+                    if (state.ReforgesLeft <= 0 || !PlayerStore.HasInstance || PlayerStore.Instance.playerCash < 300) return;
                     PlayerStore.Instance.playerCash -= 300;
                     state.ReforgesLeft--;
                 }

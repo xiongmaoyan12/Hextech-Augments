@@ -90,11 +90,11 @@ namespace DeepSpaceHextech
                     "【稀世藏品】留在店中时，砍价成功率额外 +5%（亦可直接出售）。",
                     "[Relic] While kept in shop, bargain success chance +5%.");
                 RegisterOne(dir, BlackLedger, "黑市加密账本", "Encrypted Black Ledger", 420,
-                    "【稀世藏品】留在店中时，犯罪证据积累额外 -8%（亦可直接出售）。",
-                    "[Relic] While kept in shop, crime evidence gain -8%.");
+                    "【稀世藏品】留在店中时，犯罪证据积累额外 -12%（亦可直接出售）。",
+                    "[Relic] While kept in shop, crime evidence gain -12%.");
                 RegisterOne(dir, PrecisionGear, "机械师精密齿轮", "Master Precision Gear", 350,
-                    "【稀世藏品】留在店中时，机器双倍产出概率额外 +3%（亦可直接出售）。",
-                    "[Relic] While kept in shop, machine double-output chance +3%.");
+                    "【稀世藏品】留在店中时，机器双倍产出概率额外 +5%（亦可直接出售）。",
+                    "[Relic] While kept in shop, machine double-output chance +5%.");
 
                 HextechLog.Info("Registered 11 custom Hextech items via ModItemDirectory.");
             }
@@ -211,8 +211,8 @@ namespace DeepSpaceHextech
                         case StarCompass: s.ScavLuckBonus += 3; break;
                         case StationDeed: s.DailyAllowance += 25; break;
                         case AbacusChip: s.BargainBonus += 5; break;
-                        case BlackLedger: s.CrimeReduction += 0.08f; break;
-                        case PrecisionGear: s.OverclockDoubleBonus += 0.03f; break;
+                        case BlackLedger: s.CrimeReduction += 0.12f; break;
+                        case PrecisionGear: s.OverclockDoubleBonus += 0.05f; break;
                     }
                 }
             }
