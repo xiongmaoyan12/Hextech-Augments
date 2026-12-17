@@ -791,9 +791,9 @@ namespace DeepSpaceHextech
         private void RenderSelected()
         {
             HextechState state = HextechState.Current;
-            // 顶部 5 大流派羁绊进度条
+            // 顶部 5 大流派羁绊进度条（精准对齐 884 宽度，左右对称 10px 留白）
             RectTransform synBar = MakeBox(body, "羁绊栏", MetalDark, false);
-            Place(synBar, 0, 0, 926, 62);
+            Place(synBar, 0, 0, 884, 62);
             Border(synBar, new Color(0.25f, 0.38f, 0.48f, 0.8f));
             for (int i = 0; i < HextechSynergy.All.Length; i++)
             {
@@ -804,14 +804,14 @@ namespace DeepSpaceHextech
                 Color c = tier4 ? Purple : (active ? Amber : Muted);
                 RectTransform chip = MakeBox(synBar, "羁绊_" + syn.Id,
                     tier4 ? new Color(0.22f, 0.10f, 0.28f, 0.96f) : (active ? new Color(0.22f, 0.16f, 0.05f, 0.95f) : Surface), false);
-                Place(chip, 10 + i * 182, 8, 174, 46);
+                Place(chip, 10 + i * 174, 8, 168, 46);
                 Border(chip, c);
                 string badge = tier4 ? HextechLoc.T("★ 4级彩绊", "★ TIER-4") : (active ? HextechLoc.T("● 2级激活", "● TIER-2") : HextechLoc.T("未激活", "Inactive"));
-                Label(chip, HextechLoc.SynergyName(syn) + $" ({cnt}/4)", 13, c, 8, 4, 158, 20);
-                Label(chip, badge, 11, tier4 ? Purple : (active ? Cyan : Muted), 8, 24, 158, 18);
+                Label(chip, HextechLoc.SynergyName(syn) + $" ({cnt}/4)", 12, c, 8, 4, 152, 20);
+                Label(chip, badge, 11, tier4 ? Purple : (active ? Cyan : Muted), 8, 24, 152, 18);
             }
 
-            // 顶部：空间站奇遇 + 专属道具快捷栏
+            // 顶部：空间站奇遇 + 专属道具快捷栏（支持 5 种快捷按钮同时显示不重叠）
             HextechPortal curPortal = PortalCatalog.Get(state == null ? "portal_standard" : state.PortalId);
             int coins = HextechItems.CountOwnedItem(HextechItems.RerollCoin);
             int chips = HextechItems.CountOwnedItem(HextechItems.ReforgeChip);
@@ -822,37 +822,43 @@ namespace DeepSpaceHextech
             RectTransform infoBar = MakeBox(body, "奇遇道具栏", MetalDark, false);
             Place(infoBar, 0, 68, 884, 38);
             Border(infoBar, new Color(Cyan.r, Cyan.g, Cyan.b, 0.45f));
-            Label(infoBar, HextechLoc.T($"奇遇：{curPortal.Name}  |  刷新币×{coins}  重铸芯片×{chips}",
-                $"Portal: {curPortal.Name}  |  Coins×{coins}  Chips×{chips}"), 13, Ink, 12, 9, 430, 22);
+            Text infoTxt = Label(infoBar, HextechLoc.T($"奇遇：{curPortal.Name} | 币×{coins} 芯×{chips}",
+                $"Portal: {curPortal.Name} | C×{coins} R×{chips}"), 12, Ink, 10, 9, 322, 22);
+            infoTxt.resizeTextForBestFit = true;
+            infoTxt.resizeTextMinSize = 10;
+            infoTxt.resizeTextMaxSize = 12;
 
-            float bx = 446;
+            float bx = 336;
             int pendingDrops = (state == null || state.PendingDeliveryIds == null) ? 0 : state.PendingDeliveryIds.Count;
             if (pendingDrops > 0)
             {
-                Button b = MakeButton(infoBar, "领空投", HextechLoc.T($"📦 领取空投({pendingDrops})", $"📦 Claim Drops({pendingDrops})"),
+                Button b = MakeButton(infoBar, "领空投", HextechLoc.T($"📦领空投({pendingDrops})", $"📦Drops({pendingDrops})"),
                     delegate { Dispatch(delegate { HextechItems.ClaimPendingDeliveries(false); panelFingerprint = null; RefreshPanel(); }); }, Amber);
-                Place(b.GetComponent<RectTransform>(), bx, 4, 142, 30); bx += 146;
+                Place(b.GetComponent<RectTransform>(), bx, 4, 106, 30); bx += 110;
             }
-            if (pardons > 0 && bx <= 740)
+            if (pardons > 0 && bx <= 776)
             {
-                Button b = MakeButton(infoBar, "用豁免", HextechLoc.T($"使用豁免令({pardons})", $"Pardon({pardons})"), delegate { Dispatch(owner.UsePardonPass); }, Amber);
-                Place(b.GetComponent<RectTransform>(), bx, 4, 138, 30); bx += 144;
+                Button b = MakeButton(infoBar, "用豁免", HextechLoc.T($"豁免令({pardons})", $"Pardon({pardons})"),
+                    delegate { Dispatch(delegate { owner.UsePardonPass(); panelFingerprint = null; RefreshPanel(); }); }, Amber);
+                Place(b.GetComponent<RectTransform>(), bx, 4, 102, 30); bx += 106;
             }
-            if (anvils > 0 && bx <= 740)
+            if (anvils > 0 && bx <= 776)
             {
-                Button b = MakeButton(infoBar, "用锻造", HextechLoc.T($"锻造属性({anvils})", $"Anvil({anvils})"), delegate { Dispatch(owner.UseStatAnvil); }, Purple);
-                Place(b.GetComponent<RectTransform>(), bx, 4, 138, 30); bx += 144;
+                Button b = MakeButton(infoBar, "用锻造", HextechLoc.T($"锻造({anvils})", $"Anvil({anvils})"),
+                    delegate { Dispatch(delegate { owner.UseStatAnvil(); panelFingerprint = null; RefreshPanel(); }); }, Purple);
+                Place(b.GetComponent<RectTransform>(), bx, 4, 100, 30); bx += 104;
             }
-            if (cubes > 0 && bx <= 740)
+            if (cubes > 0 && bx <= 776)
             {
-                Button b = MakeButton(infoBar, "开魔方", HextechLoc.T($"开启魔方({cubes})", $"Open Cube({cubes})"), delegate { Dispatch(owner.UsePrismCube); }, Purple);
-                Place(b.GetComponent<RectTransform>(), bx, 4, 138, 30); bx += 144;
+                Button b = MakeButton(infoBar, "开魔方", HextechLoc.T($"魔方({cubes})", $"Cube({cubes})"),
+                    delegate { Dispatch(delegate { owner.UsePrismCube(); panelFingerprint = null; RefreshPanel(); }); }, Purple);
+                Place(b.GetComponent<RectTransform>(), bx, 4, 100, 30); bx += 104;
             }
-            if (state != null && state.LedgerInsightPoints > 0 && bx <= 740)
+            if (state != null && state.LedgerInsightPoints > 0 && bx <= 772)
             {
-                Button b = MakeButton(infoBar, "兑账簿", HextechLoc.T($"兑识破+100¢({state.LedgerInsightPoints})", $"Insight +100¢({state.LedgerInsightPoints})"),
+                Button b = MakeButton(infoBar, "兑账簿", HextechLoc.T($"兑+100¢({state.LedgerInsightPoints})", $"+100¢({state.LedgerInsightPoints})"),
                     delegate { Dispatch(delegate { owner.RedeemLedgerInsight(); panelFingerprint = null; RefreshPanel(); }); }, Amber);
-                Place(b.GetComponent<RectTransform>(), bx, 4, 146, 30);
+                Place(b.GetComponent<RectTransform>(), bx, 4, 106, 30);
             }
 
             IList<HextechCard> selected = GetSelectedCards();
@@ -1348,10 +1354,12 @@ namespace DeepSpaceHextech
 
         private void RenderPandora(bool unlocked)
         {
-            Label(body, "潘多拉的当铺 · 4×3 专属突变物品柜", 25, unlocked ? Purple : Muted, 22, 6, 840, 40);
+            Label(body, HextechLoc.T("潘多拉的当铺 · 4×3 专属突变物品柜", "Pandora's Pawnshop · 4×3 Mutation Cabinet"), 24, unlocked ? Purple : Muted, 22, 6, 840, 40);
             Label(body, unlocked
-                ? "直接打开游戏原生像素物品柜，用鼠标把仓库里的物品拖进去即可！每夜打烊自动质变柜内第 1 件物品。"
-                : "在海克斯三选一中获得「[彩] 潘多拉的当铺」后解锁此专属物品柜。", 15, Muted, 22, 48, 860, 42);
+                ? HextechLoc.T("直接打开游戏原生像素物品柜，用鼠标把仓库里的物品拖进去即可！每夜打烊自动质变柜内第 1 件物品。",
+                    "Open the native 4×3 cabinet window and drag any item inside! The first item mutates every night at close.")
+                : HextechLoc.T("在海克斯三选一中获得「[彩] 潘多拉的当铺」后解锁此专属物品柜。",
+                    "Unlock this dedicated cabinet by choosing [Prismatic] Pandora's Pawnshop."), 15, Muted, 22, 48, 860, 42);
 
             // 左侧 4x3 像素柜视觉预览 + 打开原生拖拽柜主按钮
             RectTransform leftCard = MakeBox(body, "潘多拉主卡片", Surface, false);
@@ -1365,10 +1373,10 @@ namespace DeepSpaceHextech
                 Place(MakeBox(slot, "竖线", new Color(0.45f, 0.32f, 0.65f, 0.45f), false), x * 72, 0, 2, 180);
             for (int y = 1; y < 3; y++)
                 Place(MakeBox(slot, "横线", new Color(0.45f, 0.32f, 0.65f, 0.45f), false), 0, y * 60, 288, 2);
-            Label(slot, unlocked ? "4 × 3 原生拖拽柜\n（不占背包空间）" : "尚未解锁", 18, unlocked ? Purple : Muted,
-                10, 56, 268, 72).alignment = TextAnchor.MiddleCenter;
+            Label(slot, unlocked ? HextechLoc.T("4 × 3 原生拖拽柜\n（不占背包空间）", "4 × 3 Native Cabinet\n(Extra Storage)") : HextechLoc.T("尚未解锁", "LOCKED"),
+                18, unlocked ? Purple : Muted, 10, 56, 268, 72).alignment = TextAnchor.MiddleCenter;
 
-            Button openCabinet = MakeButton(leftCard, "打开原生柜", "▶ 打开 4×3 潘多拉物品柜（直接拖拽）", delegate
+            Button openCabinet = MakeButton(leftCard, "打开原生柜", HextechLoc.T("▶ 打开 4×3 潘多拉物品柜（直接拖拽）", "▶ Open 4×3 Pandora Cabinet"), delegate
             {
                 if (mainPanel != null) mainPanel.gameObject.SetActive(false);
                 if (backdrop != null) backdrop.gameObject.SetActive(false);
@@ -1377,7 +1385,7 @@ namespace DeepSpaceHextech
             Place(openCabinet.GetComponent<RectTransform>(), 24, 218, 362, 52);
             openCabinet.interactable = unlocked;
 
-            Button withdraw = MakeButton(leftCard, "取回物品", "一键取回首件到后备仓", delegate
+            Button withdraw = MakeButton(leftCard, "取回物品", HextechLoc.T("一键取回首件到仓库", "Withdraw First Item to Storage"), delegate
             {
                 Dispatch(delegate { if (PandoraWithdrawRequested != null) PandoraWithdrawRequested(); });
             }, Cyan);
@@ -1386,22 +1394,22 @@ namespace DeepSpaceHextech
 
             // 右侧状态与质变概率面板
             RectTransform rightCard = MakeBox(body, "潘多拉状态卡", Surface, false);
-            Place(rightCard, 452, 100, 438, 330);
+            Place(rightCard, 452, 100, 430, 330);
             Border(rightCard, Cyan);
-            Label(rightCard, "当前突变柜状态", 18, Cyan, 18, 14, 400, 30);
+            Label(rightCard, HextechLoc.T("当前突变柜状态", "Cabinet Status"), 18, Cyan, 18, 14, 394, 30);
             string state = PandoraStatusProvider == null ? GetDefaultPandoraStatus() : PandoraStatusProvider();
-            Text statusBox = Label(rightCard, state, 15, Ink, 18, 48, 402, 118);
+            Text statusBox = Label(rightCard, state, 15, Ink, 18, 48, 394, 118);
             statusBox.resizeTextForBestFit = true;
             statusBox.resizeTextMinSize = 13;
             statusBox.resizeTextMaxSize = 16;
 
-            Place(MakeBox(rightCard, "分割", new Color(0.18f, 0.92f, 0.88f, 0.25f), false), 18, 174, 402, 2);
+            Place(MakeBox(rightCard, "分割", new Color(0.18f, 0.92f, 0.88f, 0.25f), false), 18, 174, 394, 2);
             bool gamblerSyn = HextechSynergy.IsActive("syn_gambler");
-            Label(rightCard, gamblerSyn ? "每夜打烊质变概率（深空赌神已加成！）" : "每夜打烊质变概率分布", 15, Amber, 18, 186, 400, 26);
-            Label(rightCard, gamblerSyn ? "• 25% 大爆：质变为 2.0x ~ 3.0x 高阶稀有品" : "• 20% 大爆：质变为 2.0x ~ 3.0x 高阶稀有品", 14, Purple, 20, 218, 400, 24);
-            Label(rightCard, gamblerSyn ? "• 45% 小赚：质变为 1.2x ~ 1.8x 进阶物品" : "• 50% 小赚：质变为 1.2x ~ 1.8x 进阶物品", 14, Cyan, 20, 244, 400, 24);
-            Label(rightCard, "• 20% 小亏：变为 0.6x ~ 0.9x 普通物品", 14, Amber, 20, 270, 400, 24);
-            Label(rightCard, "• 10% 废铁：变为废料（可配合废料炼金回收）", 14, Muted, 20, 296, 400, 24);
+            Label(rightCard, gamblerSyn ? HextechLoc.T("每夜打烊质变概率（深空赌神已加成！）", "Nightly Odds (Gambler Boosted!)") : HextechLoc.T("每夜打烊质变概率分布", "Nightly Mutation Odds"), 15, Amber, 18, 186, 394, 26);
+            Label(rightCard, gamblerSyn ? HextechLoc.T("• 25% 大爆：质变为 2.0x ~ 3.0x 高阶稀有品", "• 25% Jackpot: 2.0x ~ 3.0x rare item") : HextechLoc.T("• 20% 大爆：质变为 2.0x ~ 3.0x 高阶稀有品", "• 20% Jackpot: 2.0x ~ 3.0x rare item"), 14, Purple, 20, 218, 392, 24);
+            Label(rightCard, gamblerSyn ? HextechLoc.T("• 45% 小赚：质变为 1.2x ~ 1.8x 进阶物品", "• 45% Gain: 1.2x ~ 1.8x upgraded item") : HextechLoc.T("• 50% 小赚：质变为 1.2x ~ 1.8x 进阶物品", "• 50% Gain: 1.2x ~ 1.8x upgraded item"), 14, Cyan, 20, 244, 392, 24);
+            Label(rightCard, HextechLoc.T("• 20% 小亏：变为 0.6x ~ 0.9x 普通物品", "• 20% Loss: 0.6x ~ 0.9x lower item"), 14, Amber, 20, 270, 392, 24);
+            Label(rightCard, HextechLoc.T("• 10% 废铁：变为废料（可配合废料炼金回收）", "• 10% Scrap: turns into scrap (salvageable)"), 14, Muted, 20, 296, 392, 24);
         }
 
         private void RenderSettings()
@@ -1509,28 +1517,96 @@ namespace DeepSpaceHextech
 
         private string GetPanelFingerprint(bool pandora)
         {
-            StringBuilder key = new StringBuilder().Append(currentTab).Append(':').Append(pandora);
+            HextechState st = HextechState.Current;
+            StringBuilder key = new StringBuilder().Append(currentTab).Append(':').Append(pandora).Append(':').Append(HextechLoc.IsChinese);
             if (currentTab == 0)
             {
+                if (st != null)
+                {
+                    key.Append('|').Append(st.PortalId).Append('|').Append(st.ActiveEmblemCategory)
+                       .Append('|').Append(st.MirroredAugmentId).Append('|').Append(st.LedgerInsightPoints)
+                       .Append('|').Append(st.AnvilStacks).Append('|').Append(st.ReforgesLeft)
+                       .Append('|').Append(st.PendingDeliveryIds == null ? 0 : st.PendingDeliveryIds.Count);
+                    if (st.QuestProgress != null)
+                        for (int i = 0; i < st.QuestProgress.Count; i++)
+                            key.Append(',').Append(st.QuestProgress[i].AugmentId).Append(':').Append(st.QuestProgress[i].Progress).Append(':').Append(st.QuestProgress[i].Awakened);
+                    if (st.Stats != null)
+                        for (int i = 0; i < st.Stats.Count; i++)
+                            key.Append(';').Append(st.Stats[i].AugmentId).Append(':').Append(st.Stats[i].Triggers).Append(':').Append(st.Stats[i].CashEarned);
+                }
+                key.Append('|').Append(HextechItems.CountOwnedItem(HextechItems.RerollCoin))
+                   .Append('/').Append(HextechItems.CountOwnedItem(HextechItems.ReforgeChip))
+                   .Append('/').Append(HextechItems.CountOwnedItem(HextechItems.PardonPass))
+                   .Append('/').Append(HextechItems.CountOwnedItem(HextechItems.StatAnvil))
+                   .Append('/').Append(HextechItems.CountOwnedItem(HextechItems.PrismCube));
                 IList<HextechCard> cards = GetSelectedCards();
                 if (cards != null)
                     foreach (HextechCard card in cards)
-                        if (card != null) key.Append('|').Append(card.Id).Append(card.Name).Append(card.Description);
+                        if (card != null) key.Append('|').Append(card.Id);
             }
             else if (currentTab == 1)
             {
-                key.Append(PandoraStatusProvider == null ? GetDefaultPandoraStatus() : PandoraStatusProvider());
-                key.Append(PandoraDepositItemRequested != null).Append(PandoraWithdrawRequested != null);
-                IList<GameItem> choices = PandoraItemsProvider == null ? null : PandoraItemsProvider();
-                if (choices != null)
-                    foreach (GameItem item in choices)
-                        if (item != null) key.Append(item.uniqueId).Append(':').Append(item.identifier);
+                if (st != null)
+                {
+                    key.Append('|').Append(st.WeekIndex).Append('|').Append(st.WeeklyTradeCount)
+                       .Append('|').Append(st.WeeklyBonusCash).Append('|').Append(st.WeeklyCritCount)
+                       .Append('|').Append(st.WeeklyPandoraJackpots).Append('|').Append(st.WeeklyAirdrops)
+                       .Append('|').Append(st.LandlordAugmentId).Append('|').Append(st.LandlordDowngraded).Append('|').Append(st.LandlordTorn)
+                       .Append('|').Append(HextechLandlord.IsEnabled()).Append('|').Append(HextechLandlord.IsImmuneBySynergy(st))
+                       .Append('|').Append(st.WeeklyReports == null ? 0 : st.WeeklyReports.Count);
+                    if (st.WeeklyChallenges != null)
+                        for (int i = 0; i < st.WeeklyChallenges.Count; i++)
+                            key.Append(',').Append(st.WeeklyChallenges[i].DefinitionId).Append(':').Append(st.WeeklyChallenges[i].Progress).Append(':').Append(st.WeeklyChallenges[i].Completed).Append(':').Append(st.WeeklyChallenges[i].RewardGranted);
+                    if (st.FactionCommissions != null)
+                        for (int i = 0; i < st.FactionCommissions.Count; i++)
+                            key.Append(';').Append(st.FactionCommissions[i].FactionKey).Append(':').Append(st.FactionCommissions[i].Progress).Append(':').Append(st.FactionCommissions[i].Completed).Append(':').Append(st.FactionCommissions[i].RewardGranted);
+                    key.Append('|').Append(HextechWeeklyContracts.CountUnclaimedRewards(st));
+                }
             }
             else if (currentTab == 2)
             {
-                key.Append(owner.Settings.TriggerIntervalDays.Value).Append(':')
-                    .Append(owner.Settings.MaxAugments.Value).Append(':')
-                    .Append(owner.Settings.AllowInfiniteAugments.Value).Append(owner.Settings.Hotkey.Value);
+                int cash = PlayerStore.HasInstance ? PlayerStore.Instance.playerCash : 0;
+                key.Append('|').Append(cash);
+                if (st != null)
+                {
+                    key.Append('|').Append(st.ActiveMarketEvent).Append('|').Append(st.MerchantAvailable)
+                       .Append('|').Append(st.ActiveEmblemCategory).Append('|').Append(st.LeaseBridgeAmount)
+                       .Append('|').Append(st.LeaseSignedDay).Append('|').Append(st.Has("prismatic_floating_lease"));
+                    if (st.MerchantStockBought != null)
+                        for (int i = 0; i < st.MerchantStockBought.Count; i++)
+                            key.Append(',').Append(st.MerchantStockBought[i]);
+                }
+                for (int i = 0; i < HextechMarketEvents.Recipes.Length; i++)
+                    key.Append(':').Append(HextechMarketEvents.CanCraft(HextechMarketEvents.Recipes[i]));
+            }
+            else if (currentTab == 3)
+            {
+                key.Append('|').Append(PandoraStatusProvider == null ? GetDefaultPandoraStatus() : PandoraStatusProvider())
+                   .Append('|').Append(PandoraWithdrawRequested != null)
+                   .Append('|').Append(HextechSynergy.IsActive("syn_gambler"));
+            }
+            else if (currentTab == 4)
+            {
+                key.Append('|').Append(HextechCodexStore.DiscoveredCount())
+                   .Append('|').Append(HextechCodexStore.AchievementCount());
+                if (st != null)
+                {
+                    key.Append('|').Append(st.SelectedIds == null ? 0 : st.SelectedIds.Count)
+                       .Append('|').Append(st.NotifiedCombos == null ? 0 : st.NotifiedCombos.Count);
+                }
+            }
+            else
+            {
+                key.Append('|').Append(owner.Settings.TriggerIntervalDays.Value)
+                   .Append(':').Append(owner.Settings.MaxAugments.Value)
+                   .Append(':').Append(owner.Settings.AllowInfiniteAugments.Value)
+                   .Append(':').Append(owner.Settings.EnableOpeningPortal.Value)
+                   .Append(':').Append(owner.Settings.EnableLandlordAugments.Value)
+                   .Append(':').Append(owner.Settings.EnableStoryEvents.Value)
+                   .Append(':').Append(owner.Settings.ShowMiniHud.Value)
+                   .Append(':').Append(owner.Settings.EnableSoundEffects.Value)
+                   .Append(':').Append(owner.Settings.EnableToastNotifications.Value)
+                   .Append(':').Append(owner.Settings.Hotkey.Value);
             }
             return key.ToString();
         }

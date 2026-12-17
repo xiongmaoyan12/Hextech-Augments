@@ -137,7 +137,7 @@ namespace DeepSpaceHextech
                 if (state == null) return;
                 if (!TradeBonusGuard.BeginOrContinueTrade(gameItem, isPlayerSold, value)) return;
 
-                if (HextechSynergy.IsActive(state, "syn_appraisal") && originalValue > 0 && !string.IsNullOrEmpty(factionId))
+                if (isPlayerSold && HextechSynergy.IsActive(state, "syn_appraisal") && originalValue > 0 && !string.IsNullOrEmpty(factionId))
                 {
                     float diff = Mathf.Abs(value - originalValue) / (float)originalValue;
                     if (diff <= 0.16f) StoreReputation.ModReputation(factionId, 2, false);
@@ -150,7 +150,7 @@ namespace DeepSpaceHextech
                     if (isBlackOrFake)
                     {
                         float rate = HextechSynergy.IsTier4Active(state, "syn_blackmarket") ? 0.30f : 0.15f;
-                        int req = Mathf.Clamp(Mathf.RoundToInt(value * rate), 5, 240);
+                        int req = Mathf.Clamp(Mathf.RoundToInt(value * rate), 1, 240);
                         int bonus = TradeBonusGuard.GrantCappedBonus(store, "syn_blackmarket", req);
                         if (bonus > 0 && HextechUI.Instance != null)
                             HextechUI.Instance.ShowToast(HextechLoc.T("羁绊 · 黑市霸主", "Synergy · Underworld"),

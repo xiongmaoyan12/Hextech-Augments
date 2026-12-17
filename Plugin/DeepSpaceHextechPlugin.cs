@@ -18,7 +18,7 @@ namespace DeepSpaceHextech
         public void Init(ModManifest manifest)
         {
             HextechItems.RegisterHooks();
-            HextechLog.Info("Hextech Augments v2.2.0 initialized.");
+            HextechLog.Info("Hextech Augments v2.2.1 initialized.");
         }
 
         public void OnEnable()
@@ -887,14 +887,23 @@ namespace DeepSpaceHextech
             try
             {
                 HextechState state = EnsureState();
-                if (state == null || state.AnvilStacks >= 10 || !HextechItems.ConsumeOwnedItem(HextechItems.StatAnvil)) return;
+                if (state == null) return;
+                if (state.AnvilStacks >= 10)
+                {
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(HextechLoc.T("属性锻造已达上限 (10/10)", "Stat Anvil Maxed (10/10)"),
+                            HextechLoc.T("本局锻造属性已满 10 层，多余锻造器可直接出售换取信用点。", "Max 10 stacks reached this run; extra Anvils can be sold for credits."),
+                            new Color(0.92f, 0.78f, 0.45f));
+                    return;
+                }
+                if (!HextechItems.ConsumeOwnedItem(HextechItems.StatAnvil)) return;
                 state.AnvilStacks++;
                 int roll = UnityEngine.Random.Range(0, 4);
                 string msg;
                 if (roll == 0) { state.AnvilSaleBonus += 0.03f; msg = HextechLoc.T("永久货架成交率 +3%", "Permanent Vending Sale +3%"); }
                 else if (roll == 1) { state.AnvilBargainBonus += 2; msg = HextechLoc.T("永久砍价成功率 +2%", "Permanent Bargain +2%"); }
                 else if (roll == 2) { state.AnvilPowerReduction += 0.03f; msg = HextechLoc.T("永久电费减免 +3%", "Permanent Power Discount +3%"); }
-                else { state.AnvilScavLuckBonus += 2; state.ScavengerLuck = Mathf.Min(35, state.ScavengerLuck + 2); msg = HextechLoc.T("永久拾荒运势 +2%", "Permanent Scav Luck +2%"); }
+                else { state.AnvilScavLuckBonus += 2; msg = HextechLoc.T("永久拾荒运势 +2%", "Permanent Scav Luck +2%"); }
                 state.Save();
                 HextechAudio.Play(HextechSfx.SynergyActivate);
                 if (HextechUI.Instance != null)

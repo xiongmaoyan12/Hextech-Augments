@@ -134,6 +134,9 @@ namespace DeepSpaceHextech
         public bool LandlordDowngraded;
         public bool LandlordTorn;
 
+        // v2.2.1 存档级防刷卖货 UID 锁（与物品永久 Tag 双保险）
+        public List<int> PaidSoldItemUids = new List<int>();
+
         public static void Load(PlayerStore store, bool reset)
         {
             try
@@ -260,6 +263,7 @@ namespace DeepSpaceHextech
             if (MiniHudX <= 0f || MiniHudX > 0.95f) MiniHudX = 0.015f;
             if (MiniHudY <= 0f || MiniHudY > 0.98f) MiniHudY = 0.86f;
             if (LandlordAugmentId == null) LandlordAugmentId = string.Empty;
+            if (PaidSoldItemUids == null) PaidSoldItemUids = new List<int>();
             if (PendingReforgeTargetId == null) PendingReforgeTargetId = string.Empty;
             if (PendingReforgePaidType == null) PendingReforgePaidType = string.Empty;
             if (ExtraOffersRemaining < 0) ExtraOffersRemaining = 0;

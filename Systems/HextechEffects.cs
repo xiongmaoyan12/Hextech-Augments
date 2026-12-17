@@ -209,14 +209,16 @@ namespace DeepSpaceHextech
 
         public static float ModifySaleChance(GameItem item, float chance)
         {
-            // 游戏原版 GetSaleChance 返回 0f ~ 1f 概率值
             if (Has("prismatic_black_friday"))
             {
                 int day = StoreStation.GetDayCounter();
                 if (day % 7 == 5) return 1f;
             }
-            if (!Has("gold_super_shelf")) return Mathf.Clamp01(chance);
-            return Mathf.Clamp01(chance + 0.25f);
+            float bonus = 0f;
+            if (Has("gold_super_shelf")) bonus += 0.25f;
+            if (HextechState.Current != null) bonus += HextechState.Current.AnvilSaleBonus;
+            if (HextechSynergy.IsComboActive("combo_lights_out")) bonus += 0.08f;
+            return Mathf.Clamp01(chance + bonus);
         }
 
         public static int ModifyBargainSuccessChance(BargainType type, int percent, int chance)
@@ -285,7 +287,7 @@ namespace DeepSpaceHextech
                 for (int i = 0; i < 2 && candidates.Count > i; i++)
                 {
                     GameItem item = DirectoryMaster.Item(candidates[UnityEngine.Random.Range(0, Math.Min(30, candidates.Count))].Item1);
-                    if (item != null) store.AddDirectSellingItemToTable(item, isOwend: true);
+                    if (item != null) HextechItems.DeliverExistingOrQueue(item, true, true);
                 }
             }
             catch (Exception ex) { HextechLog.Error("All-in reward generation failed.", ex); }

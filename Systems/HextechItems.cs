@@ -15,8 +15,8 @@ namespace DeepSpaceHextech
     }
 
     /// <summary>
-    /// 11 件海克斯专属像素物品（5 种功能消耗品 + 6 件展示光环稀世藏品），
-    /// 通过官方 ModHook.OnModItemDirectoryInit 与 SetSpriteAndShapeFromMod 注册，零敏感权限、卸载不炸档。
+    /// 11 件海克斯专属像素物品（5 种功能消耗品 + 6 件展示光环稀世藏品）+ v2.2.1 零丢件多级安全空投系统。
+    /// 严格按游戏官方 GraphUtils.TryAcceptAll 契约（返回 0 表示全部放入成功），绝不误销毁、绝不放错顾客前台！
     /// </summary>
     internal static class HextechItems
     {
@@ -32,6 +32,8 @@ namespace DeepSpaceHextech
         public const string AbacusChip = "hextech_abacus_chip";
         public const string BlackLedger = "hextech_black_ledger";
         public const string PrecisionGear = "hextech_precision_gear";
+
+        private const string JsonPrefix = "JSON:";
 
         public static readonly string[] AllRelics =
         {
@@ -59,7 +61,6 @@ namespace DeepSpaceHextech
             try
             {
                 if (dir == null) return;
-                // 5 种功能消耗品
                 RegisterOne(dir, RerollCoin, "海克斯刷新币", "Hextech Reroll Coin", 65,
                     "留在仓库即可自动抵扣一次海克斯付费刷新，也可高价出售。",
                     "Auto-consumed to waive a paid Hextech reroll, or sell for cash.");
@@ -76,7 +77,6 @@ namespace DeepSpaceHextech
                     "潘多拉大爆稀有掉落！在 F8 面板开启，随机爆出巨额现金或稀世藏品。",
                     "Rare Pandora drop! Open in the F8 panel for cash or a rare Hextech relic.");
 
-                // 6 件稀世藏品（持有/展示生效轻量被动光环，亦可高价出售）
                 RegisterOne(dir, CoreCrystal, "海克斯核心晶体", "Hextech Core Crystal", 450,
                     "【稀世藏品】留在店中时，每日水电维护费额外 -5%（亦可直接出售）。",
                     "[Relic] While kept in shop, daily power/upkeep cost -5%.");
@@ -118,55 +118,73 @@ namespace DeepSpaceHextech
             };
         }
 
-        /// <summary>
-        /// v2.1.1 多级安全投递（永不丢件）：
-        /// 外出拾荒时优先放入外出背包；在店里依次放入主仓库 -> 后柜台 -> 前柜台；
-        /// 若全部满格或场景未就绪，自动存入 F8「待领空投箱」并清晰提示，绝不销毁丢失！
-        /// </summary>
-        public static GameItem SpawnToShop(string id)
-        {
-            return SpawnToShop(id, true);
-        }
-
-        public static GameItem SpawnToShop(string id, bool queueIfFull)
+        public static GameItem SpawnToShop(string id, bool queueIfFull = true)
         {
             try
             {
                 if (!PlayerStore.HasInstance || string.IsNullOrEmpty(id)) return null;
                 GameItem item = DirectoryMaster.Item(id);
                 if (item == null) return null;
-
-                if (TryDeliverExistingItem(item, out string whereZh, out string whereEn))
-                {
-                    HextechWeeklyContracts.OnAirdropDelivered();
-                    if (HextechUI.Instance != null)
-                        HextechUI.Instance.ShowToast(
-                            HextechLoc.T($"空投送达：{item.GetDisplayName(true)}", $"Delivered: {item.GetDisplayName(true)}"),
-                            HextechLoc.T($"已自动放入您的「{whereZh}」", $"Placed into your {whereEn}"),
-                            new Color(0.32f, 0.88f, 0.72f));
-                    return item;
-                }
-
-                // 没地方放：绝不静默销毁！写入 F8 待领空投箱
-                string itemName = item.GetDisplayName(true);
-                item.Destroy();
-                if (queueIfFull && HextechState.Current != null)
-                {
-                    HextechState.Current.PendingDeliveryIds.Add(id);
-                    HextechState.Current.Save();
-                    if (HextechUI.Instance != null)
-                        HextechUI.Instance.ShowToast(
-                            HextechLoc.T("仓库已满 · 已存入待领空投箱", "Inventory Full · Stored in Airdrop Box"),
-                            HextechLoc.T($"「{itemName}」已安全暂存，清理空位后按 F8 点击顶部「领取空投」即可领取！",
-                                $"{itemName} saved safely! Open F8 to claim when you have space."),
-                            new Color(0.95f, 0.78f, 0.35f));
-                }
-                return null;
+                return DeliverExistingOrQueue(item, queueIfFull, false) ? item : null;
             }
             catch (Exception ex)
             {
                 HextechLog.Error("SpawnToShop failed for " + id, ex);
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// 全项目唯一安全投递入口：
+        /// 外出时放入外出背包；在店里依次尝试主仓库(invElement) -> 后柜台(backInvinvElement)，绝不误投顾客前台！
+        /// 若全部满格或场景未就绪，完整序列化整个物品实例存入 F8 待领空投箱，绝不销毁丢件！
+        /// </summary>
+        public static bool DeliverExistingOrQueue(GameItem item, bool queueIfFull = true, bool silentToast = false)
+        {
+            try
+            {
+                if (item == null || !PlayerStore.HasInstance) return false;
+                string displayName = item.GetDisplayName(true);
+
+                if (TryDeliverExistingItem(item, out string whereZh, out string whereEn))
+                {
+                    HextechWeeklyContracts.OnAirdropDelivered();
+                    if (!silentToast && HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(
+                            HextechLoc.T($"空投送达：{displayName}", $"Delivered: {displayName}"),
+                            HextechLoc.T($"已自动放入您的「{whereZh}」", $"Placed into your {whereEn}"),
+                            new Color(0.32f, 0.88f, 0.72f));
+                    return true;
+                }
+
+                // 仓库暂满：完整序列化该物品实例存入 F8 待领空投箱（保留随机估值与属性）
+                if (queueIfFull && HextechState.Current != null)
+                {
+                    string encoded = null;
+                    try { encoded = PlayerStore.Instance.EncodeItem(item); } catch { }
+                    string entry = !string.IsNullOrEmpty(encoded) ? (JsonPrefix + encoded) : item.identifier;
+                    item.Destroy();
+                    if (!string.IsNullOrEmpty(entry))
+                    {
+                        HextechState.Current.PendingDeliveryIds.Add(entry);
+                        HextechState.Current.Save();
+                        if (!silentToast && HextechUI.Instance != null)
+                            HextechUI.Instance.ShowToast(
+                                HextechLoc.T("仓库已满 · 已存入待领空投箱", "Inventory Full · Saved in Airdrop Box"),
+                                HextechLoc.T($"「{displayName}」已安全暂存，清理空位后按 F8 点击顶部「领取空投」即可领取！",
+                                    $"{displayName} saved safely! Open F8 to claim when you have space."),
+                                new Color(0.95f, 0.78f, 0.35f));
+                    }
+                    return false;
+                }
+
+                item.Destroy();
+                return false;
+            }
+            catch (Exception ex)
+            {
+                HextechLog.Error("DeliverExistingOrQueue failed.", ex);
+                return false;
             }
         }
 
@@ -184,21 +202,17 @@ namespace DeepSpaceHextech
                 {
                     whereZh = "外出背包"; whereEn = "Scavenge Bag"; return true;
                 }
+                return false;
             }
-            else
+
+            // 店内优先放入主仓库，其次玩家后柜台；绝不误放顾客前台！
+            if (TryPlaceIn(EmporiumEntry.Instance.invElement, item))
             {
-                if (TryPlaceIn(EmporiumEntry.Instance.invElement, item))
-                {
-                    whereZh = "主仓库"; whereEn = "Main Storage"; return true;
-                }
-                if (TryPlaceIn(EmporiumEntry.Instance.backInvinvElement, item))
-                {
-                    whereZh = "后柜台"; whereEn = "Back Counter"; return true;
-                }
-                if (TryPlaceIn(EmporiumEntry.Instance.frontInvinvElement, item))
-                {
-                    whereZh = "前柜台"; whereEn = "Front Counter"; return true;
-                }
+                whereZh = "主仓库"; whereEn = "Main Storage"; return true;
+            }
+            if (TryPlaceIn(EmporiumEntry.Instance.backInvinvElement, item))
+            {
+                whereZh = "后柜台"; whereEn = "Back Counter"; return true;
             }
             return false;
         }
@@ -208,15 +222,41 @@ namespace DeepSpaceHextech
             if (inv == null || item == null) return false;
             try
             {
-                if (inv.TryFindOneValidInventorySlot(item) == null) return false;
-                if (GraphUtils.TryAcceptAll(inv, item) > 0) return true;
+                if (!GraphUtils.CanAccept(inv, item)) return false;
+                // 官方契约（GraphUtils.TryAddInto）：TryAcceptAll 返回“剩余未放入数量”，0 才是全部放入成功！
+                int remaining = GraphUtils.TryAcceptAll(inv, item);
+                return remaining == 0;
             }
             catch { }
             return false;
         }
 
+        private static GameItem DecodePendingEntry(string entry)
+        {
+            if (string.IsNullOrEmpty(entry) || !PlayerStore.HasInstance) return null;
+            try
+            {
+                if (entry.StartsWith(JsonPrefix, StringComparison.Ordinal))
+                {
+                    SaveState save = JsonUtility.FromJson<SaveState>(entry.Substring(JsonPrefix.Length));
+                    if (save == null || save.saveItems == null) return null;
+                    return SaveManager.DecodeNodes(save.saveItems);
+                }
+                return DirectoryMaster.Item(entry);
+            }
+            catch { return null; }
+        }
+
+        private static bool PendingEntryMatchesId(string entry, string itemId)
+        {
+            if (string.IsNullOrEmpty(entry) || string.IsNullOrEmpty(itemId)) return false;
+            if (entry == itemId) return true;
+            return entry.StartsWith(JsonPrefix, StringComparison.Ordinal)
+                && entry.IndexOf("\"" + itemId + "\"", StringComparison.Ordinal) >= 0;
+        }
+
         /// <summary>
-        /// 逐件安全领取待领空投箱物品（支持部分成功：放成功一件才移除一件，绝不重复领取也不丢失）。
+        /// 逐件安全领取待领空投箱物品（支持部分成功：放进一件才删一件，绝不重复领取也不丢失）。
         /// </summary>
         public static int ClaimPendingDeliveries(bool silentIfNone = false)
         {
@@ -228,8 +268,8 @@ namespace DeepSpaceHextech
             string lastWhereEn = "Main Storage";
             for (int i = 0; i < state.PendingDeliveryIds.Count; )
             {
-                string id = state.PendingDeliveryIds[i];
-                GameItem item = DirectoryMaster.Item(id);
+                string entry = state.PendingDeliveryIds[i];
+                GameItem item = DecodePendingEntry(entry);
                 if (item == null)
                 {
                     state.PendingDeliveryIds.RemoveAt(i);
@@ -241,6 +281,7 @@ namespace DeepSpaceHextech
                     claimed++;
                     lastWhereZh = wZh;
                     lastWhereEn = wEn;
+                    HextechWeeklyContracts.OnAirdropDelivered();
                 }
                 else
                 {
@@ -288,37 +329,65 @@ namespace DeepSpaceHextech
                 List<GameItem> all = PlayerStore.Instance.FindAllItem();
                 if (all == null) return null;
                 for (int i = 0; i < all.Count; i++)
-                {
                     if (all[i] != null && all[i].identifier == id) return all[i];
-                }
             }
             catch { }
             return null;
         }
 
+        /// <summary>
+        /// 统计玩家持有的指定海克斯道具总数（含店内物品与 F8 待领空投箱内暂存的同名消耗品）。
+        /// </summary>
         public static int CountOwnedItem(string id)
         {
             int count = 0;
             try
             {
-                if (!PlayerStore.HasInstance) return 0;
-                List<GameItem> all = PlayerStore.Instance.FindAllItem();
-                if (all == null) return 0;
-                for (int i = 0; i < all.Count; i++)
-                    if (all[i] != null && all[i].identifier == id) count++;
+                if (PlayerStore.HasInstance)
+                {
+                    List<GameItem> all = PlayerStore.Instance.FindAllItem();
+                    if (all != null)
+                        for (int i = 0; i < all.Count; i++)
+                            if (all[i] != null && all[i].identifier == id) count++;
+                }
+                HextechState state = HextechState.Current;
+                if (state != null && state.PendingDeliveryIds != null)
+                {
+                    for (int i = 0; i < state.PendingDeliveryIds.Count; i++)
+                        if (PendingEntryMatchesId(state.PendingDeliveryIds[i], id)) count++;
+                }
             }
             catch { }
             return count;
         }
 
+        /// <summary>
+        /// 消耗 1 个指定道具：优先消耗仓库中的实体物品，若仅暂存在待领空投箱中也可直接消耗生效！
+        /// </summary>
         public static bool ConsumeOwnedItem(string id)
         {
             try
             {
                 GameItem item = FindOwnedItem(id);
-                if (item == null) return false;
-                item.Destroy();
-                return true;
+                if (item != null)
+                {
+                    item.Destroy();
+                    return true;
+                }
+                HextechState state = HextechState.Current;
+                if (state != null && state.PendingDeliveryIds != null)
+                {
+                    for (int i = 0; i < state.PendingDeliveryIds.Count; i++)
+                    {
+                        if (PendingEntryMatchesId(state.PendingDeliveryIds[i], id))
+                        {
+                            state.PendingDeliveryIds.RemoveAt(i);
+                            state.Save();
+                            return true;
+                        }
+                    }
+                }
+                return false;
             }
             catch (Exception ex)
             {
@@ -327,9 +396,6 @@ namespace DeepSpaceHextech
             }
         }
 
-        /// <summary>
-        /// 汇总当前店中持有的海克斯稀世藏品光环（同类不叠加，防膨胀）。
-        /// </summary>
         public static RelicBonusSummary GetActiveRelicBonuses()
         {
             RelicBonusSummary s = new RelicBonusSummary();

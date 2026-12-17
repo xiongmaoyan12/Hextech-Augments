@@ -65,10 +65,16 @@ namespace DeepSpaceHextech
             try
             {
                 if (inExtraStep || machine == null) return;
-                if (!HextechEffects.Has("gold_industrial_overclock")) return;
                 if (MachineProgressHelper.IsProgressTypeMachineFinished(machine)) return;
 
-                if (UnityEngine.Random.value < 0.35f)
+                float extraChance = 0f;
+                if (HextechEffects.Has("gold_industrial_overclock")) extraChance += 0.35f;
+                if (HextechSynergy.IsTier4Active("syn_industry")) extraChance += 0.25f;
+                if (HextechSynergy.IsComboActive("combo_lights_out")) extraChance += 0.15f;
+                if (HextechState.Current != null && HextechState.Current.IsAwakened("quest_arms_tycoon")) extraChance += 0.15f;
+                if (extraChance <= 0f) return;
+
+                if (UnityEngine.Random.value < Mathf.Clamp(extraChance, 0f, 0.75f))
                 {
                     inExtraStep = true;
                     try
@@ -100,9 +106,12 @@ namespace DeepSpaceHextech
             try
             {
                 if (inDoubleRoll || blueprintItem == null || __result == null || __result.Count == 0) return;
-                if (!HextechEffects.Has("gold_industrial_overclock")) return;
+                float relicBonus = HextechItems.GetActiveRelicBonuses().OverclockDoubleBonus;
+                if (!HextechEffects.Has("gold_industrial_overclock") && relicBonus <= 0f) return;
 
-                float doubleChance = 0.25f + (HextechSynergy.IsActive("syn_industry") ? 0.10f : 0f);
+                float doubleChance = (HextechEffects.Has("gold_industrial_overclock") ? 0.25f : 0f)
+                    + (HextechSynergy.IsActive("syn_industry") ? 0.10f : 0f)
+                    + relicBonus;
                 if (UnityEngine.Random.value < doubleChance)
                 {
                     inDoubleRoll = true;

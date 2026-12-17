@@ -97,8 +97,8 @@ namespace DeepSpaceHextech
 
                 bool isAccurate = originalValue > 0 && (Mathf.Abs(value - originalValue) / (float)originalValue) <= perfectThreshold;
 
-                // [觉醒] 鉴宝学徒：精准交易推进觉醒进度；觉醒后额外 +12% 现金分红
-                if (isAccurate && state.Has("quest_appraisal_master"))
+                // [觉醒] 鉴宝学徒：仅真实卖出精准成交推进觉醒进度；觉醒后额外 +12% 现金分红（彻底禁止买入阶段刷钱！）
+                if (isPlayerSold && isAccurate && state.Has("quest_appraisal_master"))
                 {
                     if (!state.IsAwakened("quest_appraisal_master"))
                     {
@@ -106,18 +106,18 @@ namespace DeepSpaceHextech
                     }
                     else
                     {
-                        int qBonus = TradeBonusGuard.GrantCappedBonus(store, "quest_appraisal_master", Mathf.Clamp(Mathf.RoundToInt(value * 0.12f), 5, 220));
+                        int qBonus = TradeBonusGuard.GrantCappedBonus(store, "quest_appraisal_master", Mathf.Clamp(Mathf.RoundToInt(value * 0.12f), 1, 220));
                         if (qBonus > 0 && HextechUI.Instance != null)
                             HextechUI.Instance.ShowToast(HextechLoc.T("鉴宝宗师觉醒分红", "Master Appraiser Bonus"), $"+{qBonus}¢", new Color(0.95f, 0.80f, 0.35f));
                     }
                 }
 
-                // [银] 火眼金睛 + [金] 鉴宝分红：精准估价/交易触发 10% 额外现金分红
-                if (isAccurate && state.Has("gold_appraisal_dividend"))
+                // [银] 火眼金睛 + [金] 鉴宝分红：仅真实卖出精准估价成交触发 10% 额外现金分红
+                if (isPlayerSold && isAccurate && state.Has("gold_appraisal_dividend"))
                 {
                     int mult = Math.Max(1, state.GetMultiplier("gold_appraisal_dividend"));
                     float factor = mult > 1 ? 1.75f : 1f;
-                    int req = Mathf.Clamp(Mathf.RoundToInt(originalValue * HextechBalanceConfig.Current.AppraisalDividendRate * factor), 5, 300);
+                    int req = Mathf.Clamp(Mathf.RoundToInt(originalValue * HextechBalanceConfig.Current.AppraisalDividendRate * factor), 1, 300);
                     int bonus = TradeBonusGuard.GrantCappedBonus(store, "gold_appraisal_dividend", req);
                     if (bonus > 0 && HextechUI.Instance != null)
                         HextechUI.Instance.ShowToast(HextechLoc.T("鉴宝分红", "Appraisal Dividend"),
@@ -131,7 +131,7 @@ namespace DeepSpaceHextech
                     state.LastFirstBloodDay = today;
                     int mult = Math.Max(1, state.GetMultiplier("silver_first_blood"));
                     float factor = mult > 1 ? 1.75f : 1f;
-                    int req = Mathf.Clamp(Mathf.RoundToInt(value * HextechBalanceConfig.Current.FirstBloodBonus * factor), 5, 250);
+                    int req = Mathf.Clamp(Mathf.RoundToInt(value * HextechBalanceConfig.Current.FirstBloodBonus * factor), 1, 250);
                     int bonus = TradeBonusGuard.GrantCappedBonus(store, "silver_first_blood", req);
                     if (bonus > 0 && HextechUI.Instance != null)
                         HextechUI.Instance.ShowToast(HextechLoc.T("开门红", "First Blood"),
@@ -164,7 +164,7 @@ namespace DeepSpaceHextech
                         // 双卡联动【黑白通吃】：治安预警当天黑市出价再 +15%
                         if (HextechSynergy.IsComboActive(state, "combo_both_sides") && store.secData.IsOfficerPending())
                             ratio += 0.15f;
-                        int req = Mathf.Clamp(Mathf.RoundToInt(value * ratio), 5, 350);
+                        int req = Mathf.Clamp(Mathf.RoundToInt(value * ratio), 1, 350);
                         int bonus = TradeBonusGuard.GrantCappedBonus(store, "prismatic_station_godfather", req);
                         if (bonus > 0 && HextechUI.Instance != null)
                             HextechUI.Instance.ShowToast(HextechLoc.T("空间站教父", "Station Godfather"),

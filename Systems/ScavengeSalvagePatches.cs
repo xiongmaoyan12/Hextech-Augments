@@ -20,8 +20,11 @@ namespace DeepSpaceHextech
                 HextechState state = HextechState.Current;
                 if (state == null) return;
 
-                int luck = state.ScavengerLuck;
-                if (luck > 0 && UnityEngine.Random.value < (luck / 100f))
+                int luck = state.ScavengerLuck
+                    + state.AnvilScavLuckBonus
+                    + HextechItems.GetActiveRelicBonuses().ScavLuckBonus
+                    + (state.Has("quest_wasteland_king") ? 5 : 0);
+                if (luck > 0 && UnityEngine.Random.value < Mathf.Clamp(luck / 100f, 0f, 0.60f))
                 {
                     GameItem bonus = ScavHelper.SpawnDumpingGroundLoot();
                     if (bonus != null)
@@ -64,7 +67,7 @@ namespace DeepSpaceHextech
             __state = 0;
             try
             {
-                if (target != null && HextechEffects.Has("gold_scrap_alchemy"))
+                if (target != null && target.parentInventory != null && target.IsTag("SALVAGABLE_ITEM_TAG") && HextechEffects.Has("gold_scrap_alchemy"))
                 {
                     __state = (int)target.GetCurrentValue(false, true, false, false, 0L);
                 }

@@ -15,9 +15,13 @@ internal static class Program
         string title = "Hextech Augments (海克斯强化符文)";
 
         string zhDesc =
-            "作者：汐  |  版本：2.2.0  |  GitHub：https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
+            "作者：汐  |  版本：2.2.1  |  GitHub：https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
             "为《深空当铺：可能是偷的》加入纯正 LOL 蓝金风格的海克斯随机强化符文资料片（完全免费，订阅即玩，无需任何前置，零敏感权限绿标）。\n\n" +
-            "【v2.2.0 封神级大版本：房东也抽海克斯 + 每周租约赌局 + 势力短委托 + 脉搏 HUD + 残缺当票 + UI 视觉大升级】\n" +
+            "【v2.2.1 彻底根治与深度打磨版（全链路源码级审计）】\n" +
+            "• 【彻底修复锻造器与全部空投报“空间不足”】修复底层 GraphUtils.TryAcceptAll 返回值判定写反（官方返回 0 代表全部放入成功），导致空仓也报空间不足并无法领取锻造器/罗盘/藏品的致命 Bug；现在仓库有空位直接精准落入主仓库/后柜台（绝不误放顾客前台），仓库暂满自动完整序列进 F8 顶栏「📦领空投」箱，且空投箱里的锻造器/刷新币/芯片/豁免令/魔方可直接在 F8 消耗生效！\n" +
+            "• 【彻底根治鉴宝宗师觉醒与所有交易刷钱漏洞】修复 GameItem.EnableTag(skipValidate: true) 导致防刷标签从未刷新 modifiedState、以及买货阶段误触发鉴宝分红/觉醒分红/契约杀手的根源问题；升级为「仅卖出结算 + 真实 Tag 校验刷新 + 存档级 UID 黑名单 + 最低成交价 10¢」四重防刷铁锁，彻底告别提款机 Bug！\n" +
+            "• 【隐蔽暗坑全清零】修复修理坏机器无效、拾荒任务与房东拾荒税被战争之王/老虎机/事件掉落误触发、锻造器/稀世藏品/4 级工业彩绊部分数值未接线生效、F8 六页签刷新指纹错位、羁绊栏溢出与快捷按钮不足问题，并补全潘多拉界面中英双语与锻造满 10 层明确提示。\n\n" +
+            "【v2.2.0 封神级大版本：房东也抽海克斯 + 每周租约赌局 + 势力短委托 + 脉搏 HUD + 残缺当票 + 全套 AI 像素美术】\n" +
             "• 房东也抽海克斯（可在 F8 设置里自由开关）：第 2 周起房东每周亮出 1 张锈红「房东海克斯」（精算师 / 阶梯限电令 / 废土入场税 / 突击查房 / 庄家坐镇），可花钱贿赂降级、完成对应势力委托直接撕毁、或靠 4 级棱彩羁绊自动识破免疫！\n" +
             "• LOL 三层卡面视觉大升级：新增顶部稀有度径向光晕 + 双线鎏金内框 + 半压出卡片上沿的立体正六边形徽章 + 选卡实时「羁绊变化预览 & 隐藏共鸣提示」！\n" +
             "• 6 张「残缺当票」隐藏组合技图鉴：F8 图鉴顶部新增 6 张神秘残缺当票，未解锁展示半句悬念线索，撞出隐藏双卡组合技即补全盖章！\n" +
@@ -38,13 +42,17 @@ internal static class Program
             "• 【4 级棱彩终极羁绊 + 6 组隐藏双卡组合技】5 大流派全部扩展至 2 级黄金 → 4 级棱彩终极羁绊；同时拥有特定双卡自动激活隐藏联动（洞察弱点 / 军火教父 / 混沌熔炉 / 黑白通吃 / 黑灯工厂 / 深渊资本）。\n" +
             "• 【周期性市场事件 + F8 一键合成 + 跨档全图鉴】每 7 天轮换神秘海克斯行商（售卖流派纹章与「棱彩升阶券」）或 3 日行情异动；F8 新增固定配方一键合成与跨存档点亮全图鉴/里程碑成就。\n\n" +
             "---\n\n" +
-            "Author: 汐  |  Version: 2.0.0  |  GitHub: https://github.com/xiongmaoyan12/Hextech-Augments\n" +
-            "v2.0.0 Major Overhaul: Fixed Jeweled Gauntlet drag-on/off infinite cash exploit, full economy rebalance, 51 Augments (5 Quest Awakening Cards + 3 Pawnshop Soul Cards), Tier-4 Prismatic Synergies, 6 Hidden Duo Combos, Periodic Mystery Merchant & Market Waves, F8 One-Click Forge & Cross-Save Codex! Native IMod, zero prerequisites, caps=none.";
+            "Author: 汐  |  Version: 2.2.1  |  GitHub: https://github.com/xiongmaoyan12/Hextech-Augments\n" +
+            "v2.2.1 Deep Reliability Overhaul: Fixed Anvil & Airdrop 'Not enough space' bug, fixed Appraisal Master Awakening infinite-cash exploit (sell-only + real tag validation + persistent UID guard), fixed hidden stat hooks & all 6-tab UI refresh! Native IMod, zero prerequisites, caps=none.";
 
         string enDesc =
-            "Author: 汐  |  Version: 2.2.0  |  GitHub: https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
+            "Author: 汐  |  Version: 2.2.1  |  GitHub: https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
             "A full LOL-style Hextech Augments roguelike expansion for Probably Stolen (Free, native IMod, zero prerequisites, caps=none).\n\n" +
-            "[v2.2.0 Major Expansion: Landlord Augments, Weekly Contracts, Pulse Mini-HUD, Torn Slip Codex & Visual Overhaul]\n" +
+            "[v2.2.1 Deep Reliability & Polish Overhaul]\n" +
+            "• [Fixed Anvils & Airdrops 'Not enough space' Bug] Fixed reversed GraphUtils.TryAcceptAll return-value check (0 = all placed successfully) that falsely reported 'Not enough space' even in an empty shop! Airdrops now deliver cleanly to Main Storage / Back Counter (never the customer counter), preserve full item data in the F8 Airdrop Box when full, and Anvils / Coins / Chips / Pardons / Cubes inside the Airdrop Box can now be used directly from F8!\n" +
+            "• [Fixed Appraisal Master Awakening & Trade Infinite-Cash Exploit] Fixed EnableTag(skipValidate: true) never refreshing modifiedState and buy-side trades triggering Appraisal/Bounty payouts. Upgraded to a 4-layer anti-exploit lock (strict sell-only + real tag validation + persistent UID ledger + >=10¢ threshold).\n" +
+            "• [Deep Under-the-Hood Polish] Fixed broken-machine repair tag refresh, fixed Scavenger/Landlord Tax falsely triggering on event/slot/Lord of War drops, wired missing Stat Anvil / Relic / Tier-4 Industry Synergy bonuses, fixed 6-tab F8 live refresh & layout overflow, added max-stack (10/10) Anvil toast, and completed EN/ZH Pandora UI localization.\n\n" +
+            "[v2.2.0 Major Expansion: Landlord Augments, Weekly Contracts, Pulse Mini-HUD, Torn Slip Codex & Pixel Art Overhaul]\n" +
             "• Landlord Augments (toggleable in F8 Settings): Starting Week 2, the Landlord draws a weekly Rival Augment—bribe to downgrade, finish commissions to tear it up, or counter with Tier-4 Synergies!\n" +
             "• LOL Card Visual Overhaul: Radial rarity top glow, double-line gold borders, protruding top hex emblem, and live Synergy/Hidden Combo Resonance preview tags!\n" +
             "• Torn Pawn Slip Codex: 6 mystery torn slips in F8 Codex that seal upon discovering hidden duo combos.\n" +
@@ -64,7 +72,7 @@ internal static class Program
             "• [Tier-4 Prismatic Synergies & 6 Hidden Duo Combos] Upgrade all 5 traits to Tier-4 Prismatic, and unlock 6 hidden two-card combos.\n" +
             "• [Market Events, F8 Forge & Cross-Save Codex] Periodic Mystery Merchant (Trait Emblems & Prismatic Upgrade Scroll), 3-day Market Waves, F8 fixed-recipe crafting, and cross-save Codex & Milestones.";
 
-        string changeNote = "v2.2.0: Weekly Lease Contracts (3-slot + reroll), 3 Faction Short Commissions, Collapsible Pawnshop Pulse Mini-HUD, Weekly Hextech MVP Reports & Seals, plus all v2.1.1 hotfixes (Reforge softlock, Airdrop Box, Devil's Ticket)!";
+        string changeNote = "v2.2.1 Deep Reliability Overhaul: Fixed Anvils & Airdrops falsely saying 'Not enough space' (empty shop bug), fixed Appraisal Master Awakening & trade infinite-cash exploit (strict sell-only + real tag validation + persistent UID guard), wired missing Anvil/Relic/Tier-4 bonuses, fixed 6-tab F8 live refresh & clean new Workshop cover!";
 
         Environment.SetEnvironmentVariable("SteamAppId", AppId.ToString());
         if (!SteamAPI.Init())

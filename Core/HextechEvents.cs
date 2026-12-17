@@ -140,7 +140,7 @@ namespace DeepSpaceHextech
                         if (prize != null && !prize.identifier.StartsWith("hextech_"))
                         {
                             prize.SetValue(Math.Max(prize.unitValue, 280L));
-                            store.AddDirectSellingItemToTable(prize, isOwend: true);
+                            HextechItems.DeliverExistingOrQueue(prize, true, true);
                         }
                         HextechAudio.Play(HextechSfx.PandoraJackpot);
                         Toast("开箱大赚！", "Smuggler Jackpot!", "箱子里居然藏着一件完好无损的稀有货！", "Found a pristine high-value treasure inside!", new Color(0.95f, 0.80f, 0.35f));
@@ -151,7 +151,7 @@ namespace DeepSpaceHextech
                         if (loot != null)
                         {
                             loot.SetValue(Math.Max(loot.unitValue, 220L));
-                            store.AddDirectSellingItemToTable(loot, isOwend: true);
+                            HextechItems.DeliverExistingOrQueue(loot, true, true);
                         }
                         if (store.secData != null) store.secData.CommitCrime("HEXTECH_SMUGGLER", 45);
                         HextechAudio.Play(HextechSfx.PandoraLoss);
@@ -235,7 +235,7 @@ namespace DeepSpaceHextech
                         else
                         {
                             GameItem loot = ScavHelper.SpawnDumpingGroundLoot();
-                            if (loot != null) { loot.SetValue(Math.Max(loot.unitValue, 180L)); store.AddDirectSellingItemToTable(loot, isOwend: true); }
+                            if (loot != null) { loot.SetValue(Math.Max(loot.unitValue, 180L)); HextechItems.DeliverExistingOrQueue(loot, true, true); }
                         }
                         HextechAudio.Play(HextechSfx.PandoraGain);
                         Toast("★ 三等奖 · 神秘装备", "★ 3rd Prize!", "出货口掉出一件高价值神秘物品 / 属性锻造器！", "Dispensed a valuable item / Stat Anvil!", new Color(0.28f, 0.85f, 0.92f));
@@ -366,7 +366,7 @@ namespace DeepSpaceHextech
                     for (int i = 0; i < 2; i++)
                     {
                         GameItem it = ScavHelper.SpawnDumpingGroundLoot();
-                        if (it != null) { it.SetValue(Math.Max(it.unitValue, 140L)); store.AddDirectSellingItemToTable(it, isOwend: true); }
+                        if (it != null) { it.SetValue(Math.Max(it.unitValue, 140L)); HextechItems.DeliverExistingOrQueue(it, true, true); }
                     }
                     HextechAudio.Play(HextechSfx.PandoraGain);
                     Toast("军火入库", "Shipment Secured", "2 件高价战利品已送至桌面！", "2 high-value items placed on your counter!", new Color(0.95f, 0.80f, 0.35f));
@@ -397,7 +397,7 @@ namespace DeepSpaceHextech
                 {
                     store.playerCash += 260;
                     GameItem it = ScavHelper.SpawnDumpingGroundLoot();
-                    if (it != null) store.AddDirectSellingItemToTable(it, isOwend: true);
+                    if (it != null) HextechItems.DeliverExistingOrQueue(it, true, true);
                     HextechAudio.Play(HextechSfx.PandoraJackpot);
                     Toast("军工大师", "Master Gunsmith", "三下五除二修正火药配比，大赚 +260¢ + 1 件战利品！", "Fixed the load on the spot for +260¢ + loot!", new Color(0.95f, 0.80f, 0.35f));
                 }
@@ -513,7 +513,7 @@ namespace DeepSpaceHextech
                     List<GameItem> all = store.FindAllItem();
                     if (all != null)
                         foreach (GameItem it in all)
-                            if (it != null && it.IsTag("BROKEN_MACHINE_TAG")) it.DisableTag("BROKEN_MACHINE_TAG", skipValidate: true);
+                            if (it != null && it.IsTag("BROKEN_MACHINE_TAG")) it.DisableTag("BROKEN_MACHINE_TAG", skipValidate: false);
                     HextechAudio.Play(HextechSfx.CardSelect);
                     Toast("安全过关", "Grid Stabilized", "所有受损机器已恢复正常，并获 +60¢ 补贴！", "All machines repaired & +60¢ energy rebate!", new Color(0.28f, 0.85f, 0.92f));
                 }
@@ -619,7 +619,7 @@ namespace DeepSpaceHextech
                     for (int i = 0; i < 2; i++)
                     {
                         GameItem it = ScavHelper.SpawnDumpingGroundLoot();
-                        if (it != null) { it.SetValue(Math.Max(it.unitValue, 120L)); store.AddDirectSellingItemToTable(it, isOwend: true); }
+                        if (it != null) { it.SetValue(Math.Max(it.unitValue, 120L)); HextechItems.DeliverExistingOrQueue(it, true, true); }
                     }
                     HextechAudio.Play(HextechSfx.PandoraGain);
                     Toast("废土回报", "Scav Payout", "拾荒队满载而归，送上 2 件高价战利品！", "Crew returned with 2 solid loot items!", new Color(0.95f, 0.80f, 0.35f));
@@ -653,7 +653,7 @@ namespace DeepSpaceHextech
                     for (int i = 0; i < 2; i++)
                     {
                         GameItem it = ScavHelper.SpawnDumpingGroundLoot();
-                        if (it != null) { it.SetValue(Math.Max(it.unitValue, 150L)); store.AddDirectSellingItemToTable(it, isOwend: true); }
+                        if (it != null) { it.SetValue(Math.Max(it.unitValue, 150L)); HextechItems.DeliverExistingOrQueue(it, true, true); }
                     }
                     HextechAudio.Play(HextechSfx.PandoraJackpot);
                     Toast("废土老兵", "Wasteland Veteran", "精准定位宝藏舱，零成本收获 2 件高价品 + 120¢！", "Pinpointed the stash: 2 valuables + 120¢!", new Color(0.95f, 0.80f, 0.35f));
