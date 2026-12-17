@@ -36,6 +36,10 @@ namespace DeepSpaceHextech
         private bool ownsFont;
         private EventSystem fallbackEvents;
         private Image floatingNotifyDot;
+        private RectTransform miniHudRoot;
+        private Text miniHudTitle;
+        private Text miniHudBody;
+        private Image miniHudDot;
         private float offerAnimStart = -10f;
         private readonly List<ToastItem> activeToasts = new List<ToastItem>();
         private readonly List<HextechCard> offer = new List<HextechCard>();
@@ -110,6 +114,7 @@ namespace DeepSpaceHextech
                 Stretch(backdrop, 0, 0, 0, 0);
                 backdrop.gameObject.SetActive(false);
                 CreateFloatingButton();
+                CreateMiniHud();
                 CreateMainPanel();
                 mainPanel.gameObject.SetActive(false);
                 CreateOfferPanel();
@@ -442,9 +447,10 @@ namespace DeepSpaceHextech
                 panelFingerprint = fingerprint;
                 ClearChildren(body);
                 if (currentTab == 0) RenderSelected();
-                else if (currentTab == 1) RenderMarketAndForge();
-                else if (currentTab == 2) RenderPandora(pandora);
-                else if (currentTab == 3) RenderCodex();
+                else if (currentTab == 1) RenderWeeklyContractsAndReports();
+                else if (currentTab == 2) RenderMarketAndForge();
+                else if (currentTab == 3) RenderPandora(pandora);
+                else if (currentTab == 4) RenderCodex();
                 else RenderSettings();
             });
         }
@@ -477,7 +483,9 @@ namespace DeepSpaceHextech
                 if (floatingNotifyDot != null)
                 {
                     HextechState st = HextechState.Current;
-                    bool alert = st != null && (st.PandoraHasUnclaimedPrize || st.OfferOpen);
+                    bool alert = st != null && (st.PandoraHasUnclaimedPrize || st.OfferOpen
+                        || (st.PendingDeliveryIds != null && st.PendingDeliveryIds.Count > 0)
+                        || HextechWeeklyContracts.CountUnclaimedRewards(st) > 0);
                     floatingNotifyDot.gameObject.SetActive(alert);
                     if (alert)
                     {
@@ -489,6 +497,7 @@ namespace DeepSpaceHextech
                 nextRefresh = Time.unscaledTime + 0.35f;
                 SyncAppearance();
                 SyncFallbackEvents();
+                RefreshMiniHud();
                 if (mainPanel.gameObject.activeSelf) RefreshPanel();
                 if (offerPanel.gameObject.activeSelf) RefreshOfferLabels();
             });
@@ -547,7 +556,8 @@ namespace DeepSpaceHextech
             Place(close.GetComponent<RectTransform>(), 884, 18, 36, 36);
             string[] names = {
                 HextechLoc.T("已选强化", "Active"),
-                HextechLoc.T("市场与合成", "Market"),
+                HextechLoc.T("租约财报", "Contracts"),
+                HextechLoc.T("市场合成", "Market"),
                 HextechLoc.T("潘多拉槽", "Pandora"),
                 HextechLoc.T("符文图鉴", "Codex"),
                 HextechLoc.T("设置", "Settings")
@@ -561,7 +571,7 @@ namespace DeepSpaceHextech
                     panelFingerprint = null;
                     RefreshPanel();
                 }, Cyan);
-                Place(button.GetComponent<RectTransform>(), 28 + i * 178, 78, 170, 38);
+                Place(button.GetComponent<RectTransform>(), 28 + i * 148, 78, 142, 38);
                 tabButtons.Add(button);
             }
             body = MakeRect(mainPanel, "内容");
@@ -588,8 +598,21 @@ namespace DeepSpaceHextech
             offerButtons.Clear();
             Color theme = offer.Count > 0 ? QualityColor(offer[0]) : Cyan;
 
-            // 顶部极简 LOL 鎏金标题 + 两侧水平金线 + 居中菱形星芒
-            Text head = Label(offerPanel, HextechLoc.T("选择一项强化符文", "SELECT AN AUGMENT"), 30, Ink, 0, 6, 1040, 42);
+            // 顶部极简 LOL 鎏金标题（支持重铸/恶魔当票状态明示）
+            HextechState stOffer = HextechState.Current;
+            string headText = HextechLoc.T("选择一项强化符文", "SELECT AN AUGMENT");
+            bool isReforging = stOffer != null && !string.IsNullOrEmpty(stOffer.PendingReforgeTargetId);
+            if (isReforging)
+            {
+                HextechCard oldC = AugmentCatalog.Get(stOffer.PendingReforgeTargetId);
+                string oldN = oldC == null ? stOffer.PendingReforgeTargetId : HextechLoc.CardName(oldC);
+                headText = HextechLoc.T($"正在重铸「{oldN}」· 选择新符文替换", $"REFORGING [{oldN}] · PICK REPLACEMENT");
+            }
+            else if (stOffer != null && stOffer.ExtraOffersRemaining > 0)
+            {
+                headText = HextechLoc.T($"★ 恶魔当票额外选卡（剩余 {stOffer.ExtraOffersRemaining} 次）", $"★ DEVIL'S TICKET BONUS OFFER ({stOffer.ExtraOffersRemaining} LEFT)");
+            }
+            Text head = Label(offerPanel, headText, 27, Ink, 0, 6, 1040, 42);
             head.alignment = TextAnchor.MiddleCenter;
             Place(MakeBox(offerPanel, "左金线", new Color(theme.r, theme.g, theme.b, 0.55f), false), 220, 56, 260, 1.5f);
             Place(MakeBox(offerPanel, "右金线", new Color(theme.r, theme.g, theme.b, 0.55f), false), 560, 56, 260, 1.5f);
@@ -707,7 +730,17 @@ namespace DeepSpaceHextech
                 offerButtons.Add(refresh);
             }
 
-            Label(offerPanel, "点击任意符文卡牌即可选择  ·  按 F8 随时查看已选强化与羁绊", 13, Muted, 0, 586, 1040, 24).alignment = TextAnchor.MiddleCenter;
+            if (isReforging)
+            {
+                Button cancelRf = MakeButton(offerPanel, "取消重铸", HextechLoc.T("✕ 取消重铸（原路退还芯片/费用）", "✕ Cancel Reforge (Full Refund)"),
+                    delegate { Dispatch(owner.CancelReforgeAndRefund); }, Amber);
+                Place(cancelRf.GetComponent<RectTransform>(), 370, 580, 300, 34);
+                offerButtons.Add(cancelRf);
+            }
+            else
+            {
+                Label(offerPanel, HextechLoc.T("点击任意符文卡牌即可选择  ·  按 F8 随时查看已选强化与羁绊", "Click a card to select  ·  Press F8 anytime for panel"), 13, Muted, 0, 586, 1040, 24).alignment = TextAnchor.MiddleCenter;
+            }
             RefreshOfferLabels();
             FitPanels();
         }
@@ -759,18 +792,25 @@ namespace DeepSpaceHextech
             Label(infoBar, HextechLoc.T($"奇遇：{curPortal.Name}  |  刷新币×{coins}  重铸芯片×{chips}",
                 $"Portal: {curPortal.Name}  |  Coins×{coins}  Chips×{chips}"), 13, Ink, 12, 9, 430, 22);
 
-            float bx = 450;
-            if (pardons > 0)
+            float bx = 446;
+            int pendingDrops = (state == null || state.PendingDeliveryIds == null) ? 0 : state.PendingDeliveryIds.Count;
+            if (pendingDrops > 0)
+            {
+                Button b = MakeButton(infoBar, "领空投", HextechLoc.T($"📦 领取空投({pendingDrops})", $"📦 Claim Drops({pendingDrops})"),
+                    delegate { Dispatch(delegate { HextechItems.ClaimPendingDeliveries(false); panelFingerprint = null; RefreshPanel(); }); }, Amber);
+                Place(b.GetComponent<RectTransform>(), bx, 4, 142, 30); bx += 146;
+            }
+            if (pardons > 0 && bx <= 740)
             {
                 Button b = MakeButton(infoBar, "用豁免", HextechLoc.T($"使用豁免令({pardons})", $"Pardon({pardons})"), delegate { Dispatch(owner.UsePardonPass); }, Amber);
                 Place(b.GetComponent<RectTransform>(), bx, 4, 138, 30); bx += 144;
             }
-            if (anvils > 0)
+            if (anvils > 0 && bx <= 740)
             {
                 Button b = MakeButton(infoBar, "用锻造", HextechLoc.T($"锻造属性({anvils})", $"Anvil({anvils})"), delegate { Dispatch(owner.UseStatAnvil); }, Purple);
                 Place(b.GetComponent<RectTransform>(), bx, 4, 138, 30); bx += 144;
             }
-            if (cubes > 0)
+            if (cubes > 0 && bx <= 740)
             {
                 Button b = MakeButton(infoBar, "开魔方", HextechLoc.T($"开启魔方({cubes})", $"Open Cube({cubes})"), delegate { Dispatch(owner.UsePrismCube); }, Purple);
                 Place(b.GetComponent<RectTransform>(), bx, 4, 138, 30); bx += 144;
@@ -820,9 +860,17 @@ namespace DeepSpaceHextech
                 Label(frame, titleText, 19, quality, 74, 10, 460, 28);
                 Label(frame, HextechLoc.CardCategory(card) + "  ·  " + QualityLabel(card), 12, Muted, 74, 41, 380, 22);
                 string stat = state == null ? string.Empty : state.GetStatSummary(cid);
+                QuestDefinition qDef = HextechQuests.GetDef(cid);
+                if (qDef != null && state != null)
+                {
+                    QuestProgressEntry qEntry = state.GetOrCreateQuest(cid);
+                    stat = qEntry.Awakened
+                        ? HextechLoc.T("★ 已觉醒 · 终极形态生效中", "★ AWAKENED · Active")
+                        : HextechLoc.T($"⏳ 觉醒进度：{qEntry.Progress}/{qDef.Target} {qDef.ShortGoalZh}", $"⏳ Quest: {qEntry.Progress}/{qDef.Target} {qDef.ShortGoalEn}");
+                }
                 if (!string.IsNullOrEmpty(stat))
                 {
-                    Text statLabel = Label(frame, stat, 13, Amber, 460, 12, 270, 24);
+                    Text statLabel = Label(frame, stat, 13, qDef != null ? Cyan : Amber, 440, 12, 290, 24);
                     statLabel.alignment = TextAnchor.MiddleRight;
                 }
                 if (owner != null && owner.CanReforgeCard(cid))
@@ -838,6 +886,199 @@ namespace DeepSpaceHextech
                 row++;
             }
             content.sizeDelta = new Vector2(0, row * 136);
+        }
+
+        private void CreateMiniHud()
+        {
+            miniHudRoot = MakeBox(canvasRect, "当票脉搏HUD", new Color(0.038f, 0.075f, 0.145f, 0.88f), true);
+            miniHudRoot.anchorMin = new Vector2(0f, 1f);
+            miniHudRoot.anchorMax = new Vector2(0f, 1f);
+            miniHudRoot.pivot = new Vector2(0f, 1f);
+            miniHudRoot.anchoredPosition = new Vector2(16f, -110f);
+            miniHudRoot.sizeDelta = new Vector2(236f, 86f);
+            Border(miniHudRoot, Cyan);
+
+            RectTransform dot = MakeBox(miniHudRoot, "脉搏灯", HexBlue, false);
+            Place(dot, 10, 10, 8, 8);
+            miniHudDot = dot.GetComponent<Image>();
+
+            miniHudTitle = Label(miniHudRoot, HextechLoc.T("海克斯当票 · 第 1 周", "Hextech · Week 1"), 13, Amber, 24, 5, 168, 20);
+            Button foldBtn = MakeButton(miniHudRoot, "折叠HUD", "—", delegate
+            {
+                HextechState st = HextechState.Current;
+                if (st != null) { st.MiniHudCollapsed = !st.MiniHudCollapsed; st.Save(); }
+                RefreshMiniHud();
+            }, Cyan);
+            Place(foldBtn.GetComponent<RectTransform>(), 202, 4, 26, 20);
+
+            miniHudBody = Label(miniHudRoot, "", 12, Ink, 10, 28, 216, 52);
+            miniHudBody.resizeTextForBestFit = true;
+            miniHudBody.resizeTextMinSize = 10;
+            miniHudBody.resizeTextMaxSize = 12;
+
+            Button jump = miniHudRoot.gameObject.AddComponent<Button>();
+            jump.transition = Selectable.Transition.None;
+            jump.onClick.AddListener(delegate
+            {
+                currentTab = 1;
+                if (mainPanel != null && !mainPanel.gameObject.activeSelf) TogglePanel();
+                else { panelFingerprint = null; RefreshPanel(); }
+            });
+            miniHudRoot.gameObject.SetActive(false);
+        }
+
+        private void RefreshMiniHud()
+        {
+            if (miniHudRoot == null || owner == null) return;
+            HextechState st = HextechState.Current;
+            bool show = owner.Settings.ShowMiniHud.Value && PlayerStore.HasInstance && st != null
+                && (offerPanel == null || !offerPanel.gameObject.activeSelf)
+                && (mainPanel == null || !mainPanel.gameObject.activeSelf);
+            miniHudRoot.gameObject.SetActive(show);
+            if (!show) return;
+
+            HextechWeeklyContracts.EnsureWeekInitialized(st, StoreStation.GetDayCounter());
+            int daysLeft = PlayerStore.Instance.GetRentDayCounter();
+            int unclaimed = HextechWeeklyContracts.CountUnclaimedRewards(st);
+            int drops = st.PendingDeliveryIds == null ? 0 : st.PendingDeliveryIds.Count;
+
+            miniHudTitle.text = HextechLoc.T($"第{st.WeekIndex}周 · 距交租 {daysLeft}天", $"W{st.WeekIndex} · Rent in {daysLeft}d");
+            if (miniHudDot != null)
+                miniHudDot.color = (unclaimed > 0 || drops > 0) ? Amber : (st.MiniHudCollapsed ? Muted : HexBlue);
+
+            if (st.MiniHudCollapsed)
+            {
+                miniHudRoot.sizeDelta = new Vector2(236f, 28f);
+                miniHudBody.gameObject.SetActive(false);
+                return;
+            }
+
+            miniHudRoot.sizeDelta = new Vector2(236f, 88f);
+            miniHudBody.gameObject.SetActive(true);
+
+            string line1 = HextechLoc.T("周约：暂无", "Contract: None");
+            if (st.WeeklyChallenges != null && st.WeeklyChallenges.Count > 0)
+            {
+                WeeklyChallengeRuntime main = st.WeeklyChallenges[0];
+                WeeklyChallengeDef def = HextechWeeklyContracts.GetDef(main.DefinitionId);
+                if (def != null)
+                    line1 = main.Completed
+                        ? HextechLoc.T($"★ 主约达成：{def.TitleZh}", $"★ Done: {def.TitleEn}")
+                        : HextechLoc.T($"主约：{def.TitleZh} ({main.Progress}/{main.Target})", $"Main: {def.TitleEn} ({main.Progress}/{main.Target})");
+            }
+            string line2 = (unclaimed > 0 || drops > 0)
+                ? HextechLoc.T($"🎁 待领奖×{unclaimed}  📦 空投×{drops}（点击打开）", $"🎁 Rewards:{unclaimed}  📦 Drops:{drops}")
+                : HextechLoc.T($"本周成交 {st.WeeklyTradeCount} 笔 · 点击查看财报", $"Week Sales: {st.WeeklyTradeCount} · Click for Report");
+            miniHudBody.text = line1 + "\n" + line2;
+        }
+
+        private void RenderWeeklyContractsAndReports()
+        {
+            HextechState state = HextechState.Current;
+            if (state == null) return;
+            HextechWeeklyContracts.EnsureWeekInitialized(state, StoreStation.GetDayCounter());
+
+            RectTransform left = MakeBox(body, "租约区", MetalDark, false);
+            Place(left, 0, 0, 456, 470);
+            Border(left, Cyan);
+
+            int unclaimed = HextechWeeklyContracts.CountUnclaimedRewards(state);
+            Label(left, HextechLoc.T($"第 {state.WeekIndex} 周租约挑战（失败零惩罚）", $"Week {state.WeekIndex} Contracts (No Failure Penalty)"), 16, Amber, 12, 10, 290, 24);
+            if (unclaimed > 0)
+            {
+                Button claimAll = MakeButton(left, "领周约奖", HextechLoc.T($"🎁 领取全部({unclaimed})", $"🎁 Claim ({unclaimed})"), delegate
+                {
+                    Dispatch(delegate { HextechWeeklyContracts.ClaimAllRewards(state); panelFingerprint = null; RefreshPanel(); });
+                }, Amber);
+                Place(claimAll.GetComponent<RectTransform>(), 312, 6, 134, 30);
+            }
+
+            string[] slotTagsZh = { "主租约", "副租约", "暗票" };
+            string[] slotTagsEn = { "MAIN", "SIDE", "DARK" };
+            for (int i = 0; i < state.WeeklyChallenges.Count && i < 3; i++)
+            {
+                WeeklyChallengeRuntime ch = state.WeeklyChallenges[i];
+                WeeklyChallengeDef def = HextechWeeklyContracts.GetDef(ch.DefinitionId);
+                if (def == null) continue;
+                RectTransform card = MakeBox(left, "周约_" + i, Surface, false);
+                Place(card, 12, 42 + i * 68, 432, 60);
+                Border(card, ch.Completed ? Amber : new Color(Cyan.r, Cyan.g, Cyan.b, 0.55f));
+                string tag = HextechLoc.T(slotTagsZh[i], slotTagsEn[i]);
+                string title = $"[{tag}] {HextechLoc.T(def.TitleZh, def.TitleEn)}  ({ch.Progress}/{ch.Target})";
+                Label(card, title, 14, ch.Completed ? Amber : Ink, 10, 6, 330, 22);
+                Label(card, HextechLoc.T($"{def.RuleZh} → +{def.CashReward}¢", $"{def.RuleEn} -> +{def.CashReward}¢"), 11, Muted, 10, 30, 330, 22);
+
+                if (i == 1 && !ch.Completed && HextechWeeklyContracts.CanRerollSecondary(state))
+                {
+                    Button rr = MakeButton(card, "重抽副约", HextechLoc.T("↻ 重抽", "↻ Reroll"), delegate
+                    {
+                        Dispatch(delegate { HextechWeeklyContracts.RerollSecondaryChallenge(state); panelFingerprint = null; RefreshPanel(); });
+                    }, Cyan);
+                    Place(rr.GetComponent<RectTransform>(), 346, 14, 76, 32);
+                }
+                else
+                {
+                    Text stTxt = Label(card, ch.Completed ? HextechLoc.T("★ 达成", "★ DONE") : HextechLoc.T("进行中", "ACTIVE"),
+                        12, ch.Completed ? Amber : HexBlue, 344, 18, 78, 22);
+                    stTxt.alignment = TextAnchor.MiddleRight;
+                }
+            }
+
+            Place(MakeBox(left, "分割线", new Color(Cyan.r, Cyan.g, Cyan.b, 0.25f), false), 12, 254, 432, 1);
+            Label(left, HextechLoc.T("势力短委托（共用本入口 · 零新货币负担）", "Faction Commissions (Shared Hub)"), 15, HexBlue, 12, 262, 432, 22);
+            for (int i = 0; i < state.FactionCommissions.Count && i < 3; i++)
+            {
+                FactionCommissionRuntime cm = state.FactionCommissions[i];
+                RectTransform card = MakeBox(left, "委托_" + i, Surface, false);
+                Place(card, 12, 290 + i * 58, 432, 50);
+                Border(card, cm.Completed ? Amber : new Color(HexBlue.r, HexBlue.g, HexBlue.b, 0.5f));
+                Label(card, $"{HextechWeeklyContracts.GetCommissionTitle(cm.FactionKey)}  ({cm.Progress}/{cm.Target})", 13, cm.Completed ? Amber : Ink, 10, 5, 340, 20);
+                Label(card, HextechWeeklyContracts.GetCommissionDesc(cm.FactionKey), 11, Muted, 10, 26, 412, 18);
+            }
+
+            RectTransform right = MakeBox(body, "财报区", MetalDark, false);
+            Place(right, 466, 0, 418, 470);
+            Border(right, Purple);
+            Label(right, HextechLoc.T("★ 本周海克斯实时财报 & 封档当票", "★ Weekly Hextech Report & Seal"), 16, Purple, 14, 10, 390, 24);
+
+            RectTransform liveBox = MakeBox(right, "本周实时", Surface, false);
+            Place(liveBox, 12, 42, 394, 142);
+            Border(liveBox, Cyan);
+            Label(liveBox, HextechLoc.T($"进行中：第 {state.WeekIndex} 周经营速览", $"Live: Week {state.WeekIndex} Summary"), 14, Amber, 12, 8, 370, 22);
+            Label(liveBox, HextechLoc.T(
+                $"• 本周有效成交：{state.WeeklyTradeCount} 笔   |   海克斯额外增收：+{state.WeeklyBonusCash}¢\n" +
+                $"• 商业暴击：{state.WeeklyCritCount} 次   |   潘多拉大爆：{state.WeeklyPandoraJackpots} 次\n" +
+                $"• 空投签收：{state.WeeklyAirdrops} 次   |   待领取奖励：{unclaimed} 份",
+                $"• Valid Sales: {state.WeeklyTradeCount}   |   Hextech Bonus: +{state.WeeklyBonusCash}¢\n" +
+                $"• Trade Crits: {state.WeeklyCritCount}   |   Pandora Jackpots: {state.WeeklyPandoraJackpots}\n" +
+                $"• Airdrops: {state.WeeklyAirdrops}   |   Unclaimed Rewards: {unclaimed}"),
+                13, Ink, 12, 36, 370, 96);
+
+            Label(right, HextechLoc.T("历史封档财报（每周交租自动生成）", "Sealed Weekly Archives (Generated on Rent)"), 14, Cyan, 14, 196, 390, 22);
+            if (state.WeeklyReports == null || state.WeeklyReports.Count == 0)
+            {
+                Label(right, HextechLoc.T("完成本周交租后，将自动封档生成第一份《本周海克斯财报》并评选本周 MVP 符文与 S/A/B 构筑评级！",
+                    "Complete this week's rent to seal your first Hextech Report with MVP Augment & S/A/B Rating!"),
+                    13, Muted, 16, 232, 386, 80);
+            }
+            else
+            {
+                for (int i = 0; i < state.WeeklyReports.Count && i < 3; i++)
+                {
+                    WeeklyReportSnapshot r = state.WeeklyReports[i];
+                    RectTransform box = MakeBox(right, "周报_" + i, Surface, false);
+                    Place(box, 12, 224 + i * 80, 394, 72);
+                    Color rc = r.Rating == "S" ? Purple : (r.Rating == "A" ? Amber : Cyan);
+                    Border(box, rc);
+                    HextechCard mvpCard = AugmentCatalog.Get(r.MvpAugmentId);
+                    string mvpName = mvpCard == null ? HextechLoc.T("暂无", "None") : HextechLoc.CardName(mvpCard);
+                    Label(box, HextechLoc.T($"第 {r.WeekIndex} 周封档  ·  评级 [{r.Rating}]  ·  MVP：{mvpName}",
+                        $"Week {r.WeekIndex}  ·  Rank [{r.Rating}]  ·  MVP: {mvpName}"), 13, rc, 10, 8, 374, 22);
+                    string sealsStr = (r.Seals != null && r.Seals.Count > 0) ? string.Join(" / ", r.Seals) : HextechLoc.T("无印章", "No Seals");
+                    Label(box, HextechLoc.T($"成交 {r.TradesCompleted} 笔 · 增收 +{r.BonusCashEarned}¢ · 暴击 {r.CritCount} · 印章：{sealsStr}",
+                        $"Sales {r.TradesCompleted} · +{r.BonusCashEarned}¢ · Crits {r.CritCount} · {sealsStr}"), 11, Muted, 10, 36, 374, 28);
+                }
+            }
         }
 
         private void RenderMarketAndForge()
@@ -885,7 +1126,10 @@ namespace DeepSpaceHextech
             // 底部：浮动租约签约区（拥有该棱彩卡时可用）
             Place(MakeBox(left, "线2", new Color(Purple.r, Purple.g, Purple.b, 0.35f), false), 14, 290, 406, 1);
             bool hasLease = state != null && state.Has("prismatic_floating_lease");
-            Label(left, HextechLoc.T("浮动租约 · 周对赌协议", "Floating Lease · Weekly Pact"), 16, hasLease ? Purple : Muted, 14, 298, 400, 24);
+            string leaseHeader = HextechLoc.T("浮动租约 · 周对赌协议", "Floating Lease · Weekly Pact");
+            if (state != null && state.LeaseBridgeAmount > 0)
+                leaseHeader += HextechLoc.T($"（待还 {state.LeaseBridgeAmount}¢ · 第{state.LeaseExpireDay}天）", $" (Due {state.LeaseBridgeAmount}¢ Day {state.LeaseExpireDay})");
+            Label(left, leaseHeader, 15, hasLease ? Purple : Muted, 14, 298, 406, 24);
             if (hasLease)
             {
                 Button b1 = MakeButton(left, "租约1", HextechLoc.T("锁定本周不涨租", "Freeze Next Rent Hike"),
@@ -1212,12 +1456,15 @@ namespace DeepSpaceHextech
         private void SetTabColors(bool pandora)
         {
             HextechState st = HextechState.Current;
+            bool hasContractRewards = st != null && HextechWeeklyContracts.CountUnclaimedRewards(st) > 0;
             bool merchant = st != null && st.MerchantAvailable;
             for (int i = 0; i < tabButtons.Count; i++)
             {
                 Button button = tabButtons[i];
                 Color color = i == currentTab ? Cyan
-                    : (i == 1 && merchant ? Amber : (i == 2 && pandora ? Purple : Muted));
+                    : (i == 1 && hasContractRewards ? Amber
+                    : (i == 2 && merchant ? Amber
+                    : (i == 3 && pandora ? Purple : Muted)));
                 button.GetComponent<Image>().color = i == currentTab ? new Color(0.10f, 0.23f, 0.29f) : Surface;
                 button.GetComponentInChildren<Text>().color = color;
             }

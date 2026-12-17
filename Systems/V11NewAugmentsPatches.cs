@@ -94,6 +94,7 @@ namespace DeepSpaceHextech
                             int critBonus = TradeBonusGuard.GrantCappedBonus(store, hasGauntlet ? "prismatic_jeweled_gauntlet" : "syn_appraisal", req);
                             if (critBonus > 0)
                             {
+                                HextechWeeklyContracts.OnCritTriggered();
                                 HextechAudio.Play(HextechSfx.PandoraGain);
                                 if (HextechUI.Instance != null)
                                     HextechUI.Instance.ShowToast(
@@ -235,6 +236,10 @@ namespace DeepSpaceHextech
                         }
                     }
                 }
+
+                // v2.2.0 通知每周租约与势力委托推进进度
+                bool accurate = originalValue > 0 && (Mathf.Abs(value - originalValue) / (float)originalValue) <= 0.12f;
+                HextechWeeklyContracts.OnTradeCompleted(value, TradeBonusGuard.GetCurrentPaid(), accurate, isBlackMarket, isPlayerSold);
             }
             catch (Exception ex) { HextechLog.Error("V11TradeEffectsPatch failed.", ex); }
         }
@@ -290,6 +295,8 @@ namespace DeepSpaceHextech
                 }
 
                 __instance.rentValue = Mathf.RoundToInt(state.BaseRentWithoutMod * linearMult);
+                // v2.2.0 交租周期结束：自动封档本周海克斯财报并开启下一周租约
+                HextechWeeklyContracts.SettleWeekAndBuildReport(state, StoreStation.GetDayCounter());
             }
             catch (Exception ex) { HextechLog.Error("V11RentModifiersPatch failed.", ex); }
         }
@@ -359,6 +366,7 @@ namespace DeepSpaceHextech
                 if (Time.frameCount == lastFrame) return;
                 lastFrame = Time.frameCount;
                 HextechState state = HextechState.Current;
+                HextechWeeklyContracts.OnScavengeRun();
                 if (state != null && state.Has("quest_wasteland_king") && !state.IsAwakened("quest_wasteland_king"))
                     HextechQuests.Advance("quest_wasteland_king", 1);
             }

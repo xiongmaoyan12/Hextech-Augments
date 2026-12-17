@@ -19,6 +19,7 @@ namespace DeepSpaceHextech
         public readonly ConfigEntry<bool> EnableToastNotifications;
         public readonly ConfigEntry<bool> EnableOpeningPortal;
         public readonly ConfigEntry<bool> EnableStoryEvents;
+        public readonly ConfigEntry<bool> ShowMiniHud;
 
         public HextechSettings(ModConfig config)
         {
@@ -48,6 +49,8 @@ namespace DeepSpaceHextech
                 () => HextechLoc.T("开启开局空间站奇遇", "Enable Day-1 Station Portals"));
             EnableStoryEvents = config.Define("enable_story_events", true, "Core",
                 () => HextechLoc.T("开启空间站互动奇遇事件", "Enable Interactive Story Events"));
+            ShowMiniHud = config.Define("show_mini_hud", true, "UI",
+                () => HextechLoc.T("显示当票脉搏迷你 HUD", "Show Pawnshop Pulse Mini-HUD"));
             DebugMode = config.Define("debug_mode", false, "Debug",
                 () => HextechLoc.T("调试模式", "Debug Mode"));
         }

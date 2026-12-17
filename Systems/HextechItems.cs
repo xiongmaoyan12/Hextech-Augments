@@ -118,21 +118,160 @@ namespace DeepSpaceHextech
             };
         }
 
+        /// <summary>
+        /// v2.1.1 多级安全投递（永不丢件）：
+        /// 外出拾荒时优先放入外出背包；在店里依次放入主仓库 -> 后柜台 -> 前柜台；
+        /// 若全部满格或场景未就绪，自动存入 F8「待领空投箱」并清晰提示，绝不销毁丢失！
+        /// </summary>
         public static GameItem SpawnToShop(string id)
+        {
+            return SpawnToShop(id, true);
+        }
+
+        public static GameItem SpawnToShop(string id, bool queueIfFull)
         {
             try
             {
-                if (!PlayerStore.HasInstance) return null;
+                if (!PlayerStore.HasInstance || string.IsNullOrEmpty(id)) return null;
                 GameItem item = DirectoryMaster.Item(id);
                 if (item == null) return null;
-                PlayerStore.Instance.AddDirectSellingItemToTable(item, isOwend: true);
-                return item;
+
+                if (TryDeliverExistingItem(item, out string whereZh, out string whereEn))
+                {
+                    HextechWeeklyContracts.OnAirdropDelivered();
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(
+                            HextechLoc.T($"空投送达：{item.GetDisplayName(true)}", $"Delivered: {item.GetDisplayName(true)}"),
+                            HextechLoc.T($"已自动放入您的「{whereZh}」", $"Placed into your {whereEn}"),
+                            new Color(0.32f, 0.88f, 0.72f));
+                    return item;
+                }
+
+                // 没地方放：绝不静默销毁！写入 F8 待领空投箱
+                string itemName = item.GetDisplayName(true);
+                item.Destroy();
+                if (queueIfFull && HextechState.Current != null)
+                {
+                    HextechState.Current.PendingDeliveryIds.Add(id);
+                    HextechState.Current.Save();
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(
+                            HextechLoc.T("仓库已满 · 已存入待领空投箱", "Inventory Full · Stored in Airdrop Box"),
+                            HextechLoc.T($"「{itemName}」已安全暂存，清理空位后按 F8 点击顶部「领取空投」即可领取！",
+                                $"{itemName} saved safely! Open F8 to claim when you have space."),
+                            new Color(0.95f, 0.78f, 0.35f));
+                }
+                return null;
             }
             catch (Exception ex)
             {
                 HextechLog.Error("SpawnToShop failed for " + id, ex);
                 return null;
             }
+        }
+
+        public static bool TryDeliverExistingItem(GameItem item, out string whereZh, out string whereEn)
+        {
+            whereZh = string.Empty;
+            whereEn = string.Empty;
+            if (item == null || EmporiumEntry.Instance == null) return false;
+
+            GeneralHelper.SetItemOwned(item, true);
+            bool isOutside = MapUIManager.Instance != null && MapUIManager.Instance.isOutside;
+            if (isOutside)
+            {
+                if (TryPlaceIn(EmporiumEntry.Instance.afterhourInventory, item))
+                {
+                    whereZh = "外出背包"; whereEn = "Scavenge Bag"; return true;
+                }
+            }
+            else
+            {
+                if (TryPlaceIn(EmporiumEntry.Instance.invElement, item))
+                {
+                    whereZh = "主仓库"; whereEn = "Main Storage"; return true;
+                }
+                if (TryPlaceIn(EmporiumEntry.Instance.backInvinvElement, item))
+                {
+                    whereZh = "后柜台"; whereEn = "Back Counter"; return true;
+                }
+                if (TryPlaceIn(EmporiumEntry.Instance.frontInvinvElement, item))
+                {
+                    whereZh = "前柜台"; whereEn = "Front Counter"; return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool TryPlaceIn(GameGridInventory inv, GameItem item)
+        {
+            if (inv == null || item == null) return false;
+            try
+            {
+                if (inv.TryFindOneValidInventorySlot(item) == null) return false;
+                if (GraphUtils.TryAcceptAll(inv, item) > 0) return true;
+            }
+            catch { }
+            return false;
+        }
+
+        /// <summary>
+        /// 逐件安全领取待领空投箱物品（支持部分成功：放成功一件才移除一件，绝不重复领取也不丢失）。
+        /// </summary>
+        public static int ClaimPendingDeliveries(bool silentIfNone = false)
+        {
+            HextechState state = HextechState.Current;
+            if (state == null || state.PendingDeliveryIds == null || state.PendingDeliveryIds.Count == 0) return 0;
+
+            int claimed = 0;
+            string lastWhereZh = "主仓库";
+            string lastWhereEn = "Main Storage";
+            for (int i = 0; i < state.PendingDeliveryIds.Count; )
+            {
+                string id = state.PendingDeliveryIds[i];
+                GameItem item = DirectoryMaster.Item(id);
+                if (item == null)
+                {
+                    state.PendingDeliveryIds.RemoveAt(i);
+                    continue;
+                }
+                if (TryDeliverExistingItem(item, out string wZh, out string wEn))
+                {
+                    state.PendingDeliveryIds.RemoveAt(i);
+                    claimed++;
+                    lastWhereZh = wZh;
+                    lastWhereEn = wEn;
+                }
+                else
+                {
+                    item.Destroy();
+                    i++;
+                }
+            }
+
+            if (claimed > 0)
+            {
+                state.Save();
+                HextechAudio.Play(HextechSfx.PandoraGain);
+                if (HextechUI.Instance != null)
+                {
+                    int left = state.PendingDeliveryIds.Count;
+                    string extraZh = left > 0 ? $"（仓库已满，还剩 {left} 件待领）" : "（空投箱已全部领完）";
+                    string extraEn = left > 0 ? $" ({left} still pending)" : " (All claimed)";
+                    HextechUI.Instance.ShowToast(
+                        HextechLoc.T($"已领取 {claimed} 件空投物品", $"Claimed {claimed} Airdrop Item(s)"),
+                        HextechLoc.T($"已放入「{lastWhereZh}」{extraZh}", $"Placed in {lastWhereEn}{extraEn}"),
+                        new Color(0.32f, 0.88f, 0.72f));
+                }
+            }
+            else if (!silentIfNone && HextechUI.Instance != null)
+            {
+                HextechUI.Instance.ShowToast(
+                    HextechLoc.T("空间不足，无法领取", "Not Enough Space"),
+                    HextechLoc.T("请先在仓库或背包中腾出空位后再点击领取。", "Please free up inventory space and try again."),
+                    new Color(0.95f, 0.45f, 0.35f));
+            }
+            return claimed;
         }
 
         public static GameItem SpawnRandomRelicToShop()

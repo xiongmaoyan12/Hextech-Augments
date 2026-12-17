@@ -70,11 +70,24 @@ namespace DeepSpaceHextech
             List<HextechStoryEvent> pool = new List<HextechStoryEvent>();
             foreach (HextechStoryEvent e in All)
             {
-                if (e.Repeatable || !state.SeenStoryEvents.Contains(e.Id))
+                bool inCooldown = state.RecentStoryEventIds != null && state.RecentStoryEventIds.Contains(e.Id);
+                if (!inCooldown && (e.Repeatable || !state.SeenStoryEvents.Contains(e.Id)))
                     pool.Add(e);
             }
+            if (pool.Count == 0)
+            {
+                foreach (HextechStoryEvent e in All)
+                    if (state.RecentStoryEventIds == null || !state.RecentStoryEventIds.Contains(e.Id))
+                        pool.Add(e);
+            }
             if (pool.Count == 0) pool.AddRange(All);
-            return pool[UnityEngine.Random.Range(0, pool.Count)];
+            HextechStoryEvent picked = pool[UnityEngine.Random.Range(0, pool.Count)];
+            if (picked != null && state.RecentStoryEventIds != null)
+            {
+                state.RecentStoryEventIds.Add(picked.Id);
+                while (state.RecentStoryEventIds.Count > 2) state.RecentStoryEventIds.RemoveAt(0);
+            }
+            return picked;
         }
 
         public static bool IsOptionUnlocked(HextechEventOption opt, HextechState state)

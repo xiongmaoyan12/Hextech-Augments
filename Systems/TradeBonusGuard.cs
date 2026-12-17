@@ -77,5 +77,10 @@ namespace DeepSpaceHextech
         {
             return currentBlocked;
         }
+
+        public static int GetCurrentPaid()
+        {
+            return currentPaid;
+        }
     }
 }

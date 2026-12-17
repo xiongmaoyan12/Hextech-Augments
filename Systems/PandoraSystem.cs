@@ -273,6 +273,7 @@ namespace DeepSpaceHextech
                 state.PandoraHasUnclaimedPrize = true;
                 state.RecordStat("prismatic_pandora_pawn", (int)(item.unitValue - oldValue));
                 HextechQuests.Advance("quest_void_alchemist", 1);
+                HextechWeeklyContracts.OnPandoraMutated(sfx == HextechSfx.PandoraJackpot);
                 HextechAudio.Play(sfx);
                 if (HextechUI.Instance != null) HextechUI.Instance.ShowToast("潘多拉突变柜", outcome, toastColor);
             }

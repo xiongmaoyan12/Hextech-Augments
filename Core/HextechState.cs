@@ -102,6 +102,32 @@ namespace DeepSpaceHextech
         public int OverloadPowerEndDay = -1;
         public bool SlotRentDiscountPending;
 
+        // v2.1.1 稳定性与体验精修持久化字段
+        public string PendingReforgeTargetId = string.Empty;
+        public string PendingReforgePaidType = string.Empty; // "chip" or "cash"
+        public int ExtraOffersRemaining;
+        public List<string> PendingDeliveryIds = new List<string>();
+        public int LeaseBridgeAmount;
+        public List<string> RecentStoryEventIds = new List<string>();
+
+        // v2.2.0 每周租约赌局、势力委托、海克斯财报与迷你 HUD 状态（全 List 可序列化，兼容老存档）
+        public string CampaignId = string.Empty;
+        public int WeekIndex = 1;
+        public int WeeklyTradeCount;
+        public int WeeklyBonusCash;
+        public int WeeklyCritCount;
+        public int WeeklyPandoraJackpots;
+        public int WeeklyAirdrops;
+        public int WeeklyRerollsUsed;
+        public List<WeeklyChallengeRuntime> WeeklyChallenges = new List<WeeklyChallengeRuntime>();
+        public List<FactionCommissionRuntime> FactionCommissions = new List<FactionCommissionRuntime>();
+        public List<WeeklyRewardGrant> WeeklyRewards = new List<WeeklyRewardGrant>();
+        public List<string> ClaimedWeeklyKeys = new List<string>();
+        public List<WeeklyReportSnapshot> WeeklyReports = new List<WeeklyReportSnapshot>();
+        public bool MiniHudCollapsed;
+        public float MiniHudX = 0.015f;
+        public float MiniHudY = 0.86f;
+
         public static void Load(PlayerStore store, bool reset)
         {
             try
@@ -217,6 +243,20 @@ namespace DeepSpaceHextech
             if (NotifiedCombos == null) NotifiedCombos = new List<string>();
             if (UnlockedAchievements == null) UnlockedAchievements = new List<string>();
             if (SeenStoryEvents == null) SeenStoryEvents = new List<string>();
+            if (PendingDeliveryIds == null) PendingDeliveryIds = new List<string>();
+            if (RecentStoryEventIds == null) RecentStoryEventIds = new List<string>();
+            if (WeeklyChallenges == null) WeeklyChallenges = new List<WeeklyChallengeRuntime>();
+            if (FactionCommissions == null) FactionCommissions = new List<FactionCommissionRuntime>();
+            if (WeeklyRewards == null) WeeklyRewards = new List<WeeklyRewardGrant>();
+            if (ClaimedWeeklyKeys == null) ClaimedWeeklyKeys = new List<string>();
+            if (WeeklyReports == null) WeeklyReports = new List<WeeklyReportSnapshot>();
+            if (WeekIndex <= 0) WeekIndex = 1;
+            if (MiniHudX <= 0f || MiniHudX > 0.95f) MiniHudX = 0.015f;
+            if (MiniHudY <= 0f || MiniHudY > 0.98f) MiniHudY = 0.86f;
+            if (PendingReforgeTargetId == null) PendingReforgeTargetId = string.Empty;
+            if (PendingReforgePaidType == null) PendingReforgePaidType = string.Empty;
+            if (ExtraOffersRemaining < 0) ExtraOffersRemaining = 0;
+            if (LeaseBridgeAmount < 0) LeaseBridgeAmount = 0;
             if (NextStoryEventDay <= 0) NextStoryEventDay = Math.Max(4, StoreStation.GetDayCounter() + 3);
             while (OfferFreeRefreshes.Count < OfferIds.Count) OfferFreeRefreshes.Add(0);
             if (RefreshBaseCost < 50) RefreshBaseCost = 50;

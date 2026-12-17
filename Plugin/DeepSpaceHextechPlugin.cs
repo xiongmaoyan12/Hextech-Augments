@@ -18,7 +18,7 @@ namespace DeepSpaceHextech
         public void Init(ModManifest manifest)
         {
             HextechItems.RegisterHooks();
-            HextechLog.Info("Hextech Augments v2.1.0 initialized.");
+            HextechLog.Info("Hextech Augments v2.2.0 initialized.");
         }
 
         public void OnEnable()
@@ -222,7 +222,33 @@ namespace DeepSpaceHextech
                 if (state == null) return;
                 int day = CurrentDay();
                 HextechEffects.OnDayBegan(state, day);
-                if (CanOffer(day, state) && !state.OfferOpen)
+                HextechWeeklyContracts.EnsureWeekInitialized(state, day);
+
+                // v2.1.1 浮动租约：应急垫付金 2 天到期无息归还
+                if (state.LeaseBridgeAmount > 0 && day >= state.LeaseExpireDay && PlayerStore.HasInstance)
+                {
+                    int repay = state.LeaseBridgeAmount;
+                    PlayerStore.Instance.playerCash -= repay;
+                    state.LeaseBridgeAmount = 0;
+                    state.LeaseContractType = 0;
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(
+                            HextechLoc.T("浮动租约 · 归还垫付款", "Floating Lease · Bridge Repaid"),
+                            HextechLoc.T($"2 天应急垫付到期，已无息归还房东 {repay}¢。", $"2-day rent bridge expired. Repaid {repay}¢ interest-free."),
+                            new Color(0.28f, 0.82f, 0.96f));
+                }
+
+                // v2.1.1 若有待领空投物品且当前在店里，晨间自动尝试投递
+                if (state.PendingDeliveryIds != null && state.PendingDeliveryIds.Count > 0)
+                    HextechItems.ClaimPendingDeliveries(silentIfNone: true);
+
+                // v2.1.1 若有恶魔当票残留未选完的额外三选一，优先恢复
+                if (state.ExtraOffersRemaining > 0 && !state.OfferOpen)
+                {
+                    OpenNewOffer(state, day);
+                    QueueOffer(1.0f);
+                }
+                else if (CanOffer(day, state) && !state.OfferOpen)
                 {
                     OpenNewOffer(state, day);
                     QueueOffer(1.25f);
@@ -273,18 +299,28 @@ namespace DeepSpaceHextech
                 if (state.SelectedIds.Contains(id)) return;
 
                 int replacementIndex = FindScavengerReplacement(state, id);
-                if (replacementIndex < 0 && !Settings.AllowInfiniteAugments.Value &&
+                // 兼容老内存字段与持久化字段：重铸是 1 换 1，恶魔当票额外选卡豁免上限，绝不被 MaxAugments 卡死！
+                string reforgeTarget = !string.IsNullOrEmpty(state.PendingReforgeTargetId)
+                    ? state.PendingReforgeTargetId
+                    : pendingReforgeTargetId;
+                bool isReforge = !string.IsNullOrEmpty(reforgeTarget);
+                bool isExtraOffer = !isReforge && state.ExtraOffersRemaining > 0;
+
+                if (!isReforge && !isExtraOffer && replacementIndex < 0 && !Settings.AllowInfiniteAugments.Value &&
                     state.SelectedIds.Count >= Settings.MaxAugments.Value) return;
 
                 List<SynergyInfo> beforeSynergies = HextechSynergy.GetActiveSynergies(state);
 
-                bool isReforge = !string.IsNullOrEmpty(pendingReforgeTargetId);
                 if (isReforge)
                 {
-                    state.SelectedIds.Remove(pendingReforgeTargetId);
+                    state.SelectedIds.Remove(reforgeTarget);
+                    state.PendingReforgeTargetId = string.Empty;
+                    state.PendingReforgePaidType = string.Empty;
                     pendingReforgeTargetId = null;
+                    HextechWeeklyContracts.OnWorkshopAction();
                 }
                 else if (replacementIndex >= 0) state.SelectedIds.RemoveAt(replacementIndex);
+
                 state.SelectedIds.Add(id);
                 HextechCodexStore.MarkDiscovered(id);
                 state.OfferOpen = false;
@@ -292,7 +328,12 @@ namespace DeepSpaceHextech
                 state.OfferFreeRefreshes.Clear();
                 state.FirstOfferPending = false;
                 int day = CurrentDay();
-                if (!isReforge)
+
+                if (isExtraOffer)
+                {
+                    state.ExtraOffersRemaining = Math.Max(0, state.ExtraOffersRemaining - 1);
+                }
+                else if (!isReforge)
                 {
                     state.OffersCompletedCount++;
                     state.NextOfferDay = day + Mathf.Clamp(Settings.TriggerIntervalDays.Value, 5, 7);
@@ -320,16 +361,16 @@ namespace DeepSpaceHextech
                     state.RecordStat("prismatic_transmute_chaos", 0);
                 }
 
-                // [彩] 恶魔当票 — 立刻额外触发 1 次三选一，房租永久 +15%
-                bool triggerExtraOffer = false;
+                // [彩] 恶魔当票 — 立刻连续额外触发 2 次三选一（真正连拿两张有效新卡且豁免上限！），房租线性 +15%
                 if (id == "prismatic_devil_pawn")
                 {
                     state.DevilPawnStacks++;
+                    state.ExtraOffersRemaining += 2;
                     if (PlayerStore.HasInstance)
                         PlayerStore.Instance.rentValue = Mathf.RoundToInt(PlayerStore.Instance.rentValue * 1.15f);
                     state.RecordStat("prismatic_devil_pawn", 0);
-                    triggerExtraOffer = true;
                 }
+                bool triggerExtraOffer = !isReforge && state.ExtraOffersRemaining > 0;
 
                 // [彩] 财运锻造器 / [银] 海克斯收藏家：选中时立即赠送首件专属道具
                 if (id == "prismatic_fortune_anvil")
@@ -694,6 +735,7 @@ namespace DeepSpaceHextech
                     store.playerCash -= 60;
                     int cushion = Mathf.Clamp(store.rentValue / 2, 100, 1500);
                     store.playerCash += cushion;
+                    state.LeaseBridgeAmount += cushion;
                     state.LeaseContractType = 3;
                     state.LeaseExpireDay = day + 2;
                     state.LeaseSignedDay = day;
@@ -737,6 +779,20 @@ namespace DeepSpaceHextech
                 HextechCard oldCard = AugmentCatalog.Get(id);
                 if (state == null || oldCard == null || !CanReforgeCard(id)) return;
 
+                // 先检查候选池非空，再扣费，绝不白扣重铸芯片！
+                HashSet<string> excluded = new HashSet<string>(state.SelectedIds);
+                List<HextechCard> pool = GetAvailable(oldCard.Quality, excluded);
+                pool.RemoveAll(delegate(HextechCard c) { return HextechBalanceConfig.Current.IsDisabled(c.Id); });
+                if (pool.Count == 0) pool = GetAvailable(null, excluded);
+                if (pool.Count == 0)
+                {
+                    if (HextechUI.Instance != null)
+                        HextechUI.Instance.ShowToast(HextechLoc.T("暂无可替换符文", "No Augments Left"),
+                            HextechLoc.T("当前卡池已全部抽完，未扣除重铸芯片或费用。", "Augment pool exhausted; no chip or cash spent."),
+                            new Color(0.95f, 0.45f, 0.35f));
+                    return;
+                }
+
                 bool usedChip = HextechItems.ConsumeOwnedItem(HextechItems.ReforgeChip);
                 if (!usedChip)
                 {
@@ -745,15 +801,12 @@ namespace DeepSpaceHextech
                     state.ReforgesLeft--;
                 }
 
-                HashSet<string> excluded = new HashSet<string>(state.SelectedIds);
-                List<HextechCard> pool = GetAvailable(oldCard.Quality, excluded);
-                pool.RemoveAll(delegate(HextechCard c) { return HextechBalanceConfig.Current.IsDisabled(c.Id); });
-                if (pool.Count == 0) pool = GetAvailable(null, excluded);
-                if (pool.Count == 0) return;
                 Shuffle(pool);
                 List<HextechCard> pick = pool.Take(Math.Min(3, pool.Count)).ToList();
 
                 pendingReforgeTargetId = id;
+                state.PendingReforgeTargetId = id;
+                state.PendingReforgePaidType = usedChip ? "chip" : "cash";
                 state.OfferIds.Clear();
                 state.OfferFreeRefreshes.Clear();
                 for (int i = 0; i < pick.Count; i++)
@@ -767,6 +820,43 @@ namespace DeepSpaceHextech
                 if (HextechUI.Instance != null) HextechUI.Instance.ShowOffer(pick);
             }
             catch (Exception ex) { HextechLog.Error("OnReforgeCard failed.", ex); }
+        }
+
+        public void CancelReforgeAndRefund()
+        {
+            try
+            {
+                HextechState state = EnsureState();
+                if (state == null) return;
+                string paidType = state.PendingReforgePaidType;
+                state.PendingReforgeTargetId = string.Empty;
+                state.PendingReforgePaidType = string.Empty;
+                pendingReforgeTargetId = null;
+                state.OfferOpen = false;
+                state.OfferIds.Clear();
+                state.OfferFreeRefreshes.Clear();
+
+                if (paidType == "chip")
+                {
+                    HextechItems.SpawnToShop(HextechItems.ReforgeChip);
+                }
+                else if (paidType == "cash" && PlayerStore.HasInstance)
+                {
+                    PlayerStore.Instance.playerCash += 300;
+                    state.ReforgesLeft++;
+                }
+
+                state.Save();
+                if (HextechUI.Instance != null)
+                {
+                    HextechUI.Instance.CloseOffer();
+                    HextechUI.Instance.ShowToast(HextechLoc.T("已取消重铸", "Reforge Cancelled"),
+                        HextechLoc.T("原海克斯已保留，消耗的芯片/现金已原路退还。", "Original augment kept; chip/cash refunded."),
+                        new Color(0.28f, 0.85f, 0.92f));
+                    HextechUI.Instance.RefreshPanel();
+                }
+            }
+            catch (Exception ex) { HextechLog.Error("CancelReforgeAndRefund failed.", ex); }
         }
 
         public void UsePardonPass()

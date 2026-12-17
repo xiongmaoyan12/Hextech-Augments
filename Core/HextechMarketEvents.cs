@@ -263,6 +263,7 @@ namespace DeepSpaceHextech
                 HextechUI.Instance.ShowToast(HextechLoc.T("行商交易成功", "Merchant Purchase"),
                     HextechLoc.T($"已购入 {GetStockDisplayName(stockId)} 并送至柜台！", $"Bought {GetStockDisplayName(stockId)}!"),
                     new Color(0.32f, 0.88f, 0.72f));
+            HextechWeeklyContracts.OnWorkshopAction();
             state.Save(store);
             return true;
         }
@@ -306,6 +307,7 @@ namespace DeepSpaceHextech
                         HextechLoc.T($"已合成 {rec.NameZh} 并送至柜台！", $"Crafted {rec.NameEn}!"),
                         new Color(0.28f, 0.82f, 0.96f));
             }
+            HextechWeeklyContracts.OnWorkshopAction();
             state.Save(store);
             return true;
         }
