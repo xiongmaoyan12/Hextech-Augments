@@ -128,6 +128,12 @@ namespace DeepSpaceHextech
         public float MiniHudX = 0.015f;
         public float MiniHudY = 0.86f;
 
+        // v2.2.0 房东也抽海克斯状态
+        public string LandlordAugmentId = string.Empty;
+        public int LandlordRolledWeek = -1;
+        public bool LandlordDowngraded;
+        public bool LandlordTorn;
+
         public static void Load(PlayerStore store, bool reset)
         {
             try
@@ -253,6 +259,7 @@ namespace DeepSpaceHextech
             if (WeekIndex <= 0) WeekIndex = 1;
             if (MiniHudX <= 0f || MiniHudX > 0.95f) MiniHudX = 0.015f;
             if (MiniHudY <= 0f || MiniHudY > 0.98f) MiniHudY = 0.86f;
+            if (LandlordAugmentId == null) LandlordAugmentId = string.Empty;
             if (PendingReforgeTargetId == null) PendingReforgeTargetId = string.Empty;
             if (PendingReforgePaidType == null) PendingReforgePaidType = string.Empty;
             if (ExtraOffersRemaining < 0) ExtraOffersRemaining = 0;

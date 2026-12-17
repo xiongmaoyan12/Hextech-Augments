@@ -162,6 +162,7 @@ namespace DeepSpaceHextech
                 state.FactionCommissions.Add(new FactionCommissionRuntime { FactionKey = "workshop", Target = 1 });
                 state.FactionCommissions.Add(new FactionCommissionRuntime { FactionKey = "blackmarket", Target = 2 });
             }
+            HextechLandlord.EnsureWeeklyRoll(state);
         }
 
         private static void GenerateDeterministicChallenges(HextechState state)
@@ -404,6 +405,7 @@ namespace DeepSpaceHextech
                     HextechLoc.T($"★ 势力委托完成：{GetCommissionTitle(cm.FactionKey)}", $"★ Commission Done: {GetCommissionTitle(cm.FactionKey)}"),
                     HextechLoc.T("按 F8 →「租约与财报」领取委托赏金！", "Open F8 -> Contracts to claim bounty!"),
                     new Color(0.28f, 0.85f, 0.92f));
+            HextechLandlord.OnCommissionCompleted(state, cm.FactionKey);
         }
 
         public static int CountUnclaimedRewards(HextechState state)

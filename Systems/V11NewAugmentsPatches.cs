@@ -294,7 +294,14 @@ namespace DeepSpaceHextech
                     state.SlotRentDiscountPending = false;
                 }
 
-                __instance.rentValue = Mathf.RoundToInt(state.BaseRentWithoutMod * linearMult);
+                int finalRent = Mathf.RoundToInt(state.BaseRentWithoutMod * linearMult);
+                if (HextechLandlord.IsActive(state, "ll_actuary"))
+                {
+                    int cap = state.LandlordDowngraded ? 60 : 150;
+                    float r = state.LandlordDowngraded ? 0.05f : 0.10f;
+                    finalRent += Math.Min(cap, Mathf.RoundToInt(finalRent * r));
+                }
+                __instance.rentValue = finalRent;
                 // v2.2.0 交租周期结束：自动封档本周海克斯财报并开启下一周租约
                 HextechWeeklyContracts.SettleWeekAndBuildReport(state, StoreStation.GetDayCounter());
             }
@@ -327,6 +334,7 @@ namespace DeepSpaceHextech
                     float factor = 1f - relics.PowerCostReduction - state.AnvilPowerReduction;
                     if (state.PortalId == "portal_gold_rush") factor += 0.10f;
                     if (state.ActiveMarketEvent == 2) factor += 0.40f; // 能源危机
+                    if (HextechLandlord.IsActive(state, "ll_power_cap")) factor += state.LandlordDowngraded ? 0.10f : 0.25f;
                     int today = StoreStation.GetDayCounter();
                     if (state.OverloadPowerEndDay >= today)
                         service.cost = Math.Max(0, Mathf.RoundToInt(service.cost * 2.0f)); // 海克斯核心过载：2 天电费翻倍
@@ -367,6 +375,11 @@ namespace DeepSpaceHextech
                 lastFrame = Time.frameCount;
                 HextechState state = HextechState.Current;
                 HextechWeeklyContracts.OnScavengeRun();
+                if (HextechLandlord.IsActive(state, "ll_scav_tax") && PlayerStore.HasInstance)
+                {
+                    int toll = state.LandlordDowngraded ? 10 : 25;
+                    PlayerStore.Instance.playerCash -= toll;
+                }
                 if (state != null && state.Has("quest_wasteland_king") && !state.IsAwakened("quest_wasteland_king"))
                     HextechQuests.Advance("quest_wasteland_king", 1);
             }
@@ -416,6 +429,7 @@ namespace DeepSpaceHextech
 
                 float mult = 1f;
                 if (state.PortalId == "portal_free_port") mult += 0.25f;
+                if (HextechLandlord.IsActive(state, "ll_raid_watch")) mult += state.LandlordDowngraded ? 0.15f : 0.35f;
                 if (state.Has("gold_gray_vault")) mult -= 0.35f;
                 if (HextechSynergy.IsTier4Active(state, "syn_blackmarket")) mult = Math.Min(mult, 0.25f);
                 __result = Mathf.Max(0, Mathf.RoundToInt(__result * Mathf.Clamp(mult, 0.25f, 1.35f)));
@@ -472,6 +486,13 @@ namespace DeepSpaceHextech
                 {
                     __instance.playerCash += 50;
                     state.RecordStat("syn_gambler", 50);
+                }
+
+                // 房东海克斯【庄家坐镇】：每日场地费 30¢（降级 10¢）
+                if (HextechLandlord.IsActive(state, "ll_house_edge"))
+                {
+                    int fee = state.LandlordDowngraded ? 10 : 30;
+                    __instance.playerCash -= fee;
                 }
 
                 // 4 级彩绊【废土领主】：每日晨间保底送 1 件废土战利品

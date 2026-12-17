@@ -20,6 +20,7 @@ namespace DeepSpaceHextech
         public readonly ConfigEntry<bool> EnableOpeningPortal;
         public readonly ConfigEntry<bool> EnableStoryEvents;
         public readonly ConfigEntry<bool> ShowMiniHud;
+        public readonly ConfigEntry<bool> EnableLandlordAugments;
 
         public HextechSettings(ModConfig config)
         {
@@ -51,6 +52,8 @@ namespace DeepSpaceHextech
                 () => HextechLoc.T("开启空间站互动奇遇事件", "Enable Interactive Story Events"));
             ShowMiniHud = config.Define("show_mini_hud", true, "UI",
                 () => HextechLoc.T("显示当票脉搏迷你 HUD", "Show Pawnshop Pulse Mini-HUD"));
+            EnableLandlordAugments = config.Define("enable_landlord_augments", true, "Core",
+                () => HextechLoc.T("开启房东海克斯（每周对手强化）", "Enable Landlord Augments"));
             DebugMode = config.Define("debug_mode", false, "Debug",
                 () => HextechLoc.T("调试模式", "Debug Mode"));
         }

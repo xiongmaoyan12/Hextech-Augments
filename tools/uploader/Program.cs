@@ -17,11 +17,11 @@ internal static class Program
         string zhDesc =
             "作者：汐  |  版本：2.2.0  |  GitHub：https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
             "为《深空当铺：可能是偷的》加入纯正 LOL 蓝金风格的海克斯随机强化符文资料片（完全免费，订阅即玩，无需任何前置，零敏感权限绿标）。\n\n" +
-            "【v2.2.0 封神级大版本：每周租约赌局 + 势力短委托 + 当票脉搏 HUD + 海克斯 MVP 财报】\n" +
-            "• 每周租约挑战：每周自动抽取 3 槽确定性经营挑战（主租约 / 副租约 / 暗票，支持每周 1 次副约重抽），失败零惩罚，达成即赢现金 + 海克斯道具 + 专属收藏印章！\n" +
-            "• 3 条势力短委托：房东「房契巡检」/ 维修站「旧件返工」/ 黑市「暗盘撮合」共用 F8「租约财报」同一入口，零新货币负担。\n" +
-            "• 当票脉搏迷你 HUD：主界面左上角可折叠蓝金悬浮条，实时显示主租约进度、待领奖/待领空投数、距交租倒计时与脉搏状态灯，一键直达 F8。\n" +
-            "• 本周海克斯财报：每周交租自动封档，评选「本周 MVP 海克斯」+「S/A/B 构筑评级」+ 暴击/大爆/印章汇总，留存历史周报！\n\n" +
+            "【v2.2.0 封神级大版本：房东也抽海克斯 + 每周租约赌局 + 势力短委托 + 脉搏 HUD + 残缺当票 + UI 视觉大升级】\n" +
+            "• 房东也抽海克斯（可在 F8 设置里自由开关）：第 2 周起房东每周亮出 1 张锈红「房东海克斯」（精算师 / 阶梯限电令 / 废土入场税 / 突击查房 / 庄家坐镇），可花钱贿赂降级、完成对应势力委托直接撕毁、或靠 4 级棱彩羁绊自动识破免疫！\n" +
+            "• LOL 三层卡面视觉大升级：新增顶部稀有度径向光晕 + 双线鎏金内框 + 半压出卡片上沿的立体正六边形徽章 + 选卡实时「羁绊变化预览 & 隐藏共鸣提示」！\n" +
+            "• 6 张「残缺当票」隐藏组合技图鉴：F8 图鉴顶部新增 6 张神秘残缺当票，未解锁展示半句悬念线索，撞出隐藏双卡组合技即补全盖章！\n" +
+            "• 每周租约挑战 + 3 条势力短委托 + 可折叠「当票脉搏迷你 HUD」+「本周海克斯 MVP 财报与封档印章」！\n\n" +
             "【v2.1.1 评论区 Bug 紧急修复与细节精修】\n" +
             "• 【修复重铸卡死】彻底修复满格（8/8）使用时空重铸芯片/重铸时被上限拦截导致无法选卡卡死的恶性 Bug！重铸现已彻底豁免上限、持久化存档、支持点击「取消重铸并原路退还芯片/费用」。\n" +
             "• 【修复空投丢件】彻底重构物品空投系统！拾荒学徒 12 次拾荒觉醒罗盘等所有空投物品，外出时优先进外出背包、在店里优先进主仓库/后柜台；若仓库暂满绝不再销毁，而是存入 F8 顶部「📦 领取空投箱」随时逐件领取！\n" +
@@ -44,11 +44,11 @@ internal static class Program
         string enDesc =
             "Author: 汐  |  Version: 2.2.0  |  GitHub: https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
             "A full LOL-style Hextech Augments roguelike expansion for Probably Stolen (Free, native IMod, zero prerequisites, caps=none).\n\n" +
-            "[v2.2.0 Major Expansion: Weekly Lease Contracts, Faction Commissions, Pulse Mini-HUD & MVP Reports]\n" +
-            "• Weekly Lease Contracts: 3 deterministic weekly challenges (Main / Side / Dark) with 1 weekly side-reroll, zero failure penalty, and cash/item/seal rewards.\n" +
-            "• 3 Faction Short Commissions (Landlord / Workshop / Black Market) sharing the F8 Contracts hub.\n" +
-            "• Pawnshop Pulse Mini-HUD: Collapsible LOL blue-gold corner HUD showing rent countdown, live contract progress, and unclaimed drops/rewards.\n" +
-            "• Weekly Hextech Reports: Sealed on rent day with Weekly MVP Augment, S/A/B Build Rating, stats & collectible Seals.\n\n" +
+            "[v2.2.0 Major Expansion: Landlord Augments, Weekly Contracts, Pulse Mini-HUD, Torn Slip Codex & Visual Overhaul]\n" +
+            "• Landlord Augments (toggleable in F8 Settings): Starting Week 2, the Landlord draws a weekly Rival Augment—bribe to downgrade, finish commissions to tear it up, or counter with Tier-4 Synergies!\n" +
+            "• LOL Card Visual Overhaul: Radial rarity top glow, double-line gold borders, protruding top hex emblem, and live Synergy/Hidden Combo Resonance preview tags!\n" +
+            "• Torn Pawn Slip Codex: 6 mystery torn slips in F8 Codex that seal upon discovering hidden duo combos.\n" +
+            "• Plus Weekly Lease Contracts (3-slot + reroll), 3 Faction Short Commissions, Collapsible Pulse Mini-HUD & Weekly MVP Reports!\n\n" +
             "[v2.1.1 Hotfix & Polish]\n" +
             "• [Fixed Reforge Softlock] Reforging at max augments no longer blocks selection! Added persistent reforge state and a Cancel & Full Refund button.\n" +
             "• [Fixed Missing Airdrop Items] Overhauled item delivery: delivers to Scavenge Bag when outside or Main Storage/Back Counter in shop, and saves overflow to the new F8 Airdrop Box so items like the Scavenger Apprentice's Star Compass are never lost!\n" +

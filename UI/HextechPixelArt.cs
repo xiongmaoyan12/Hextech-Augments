@@ -17,6 +17,7 @@ namespace DeepSpaceHextech
         private static Sprite hexOutlineSprite;
         private static Sprite diamondSprite;
         private static Sprite haiBadgeSprite;
+        private static Sprite radialGlowSprite;
         private static readonly Dictionary<string, Sprite> categoryIcons = new Dictionary<string, Sprite>();
 
         public static Sprite PanelFrame => panelFrameSprite ?? (panelFrameSprite = BuildHextechPanel(64));
@@ -26,6 +27,7 @@ namespace DeepSpaceHextech
         public static Sprite HexOutline => hexOutlineSprite ?? (hexOutlineSprite = BuildHexagon(96, false));
         public static Sprite Diamond => diamondSprite ?? (diamondSprite = BuildDiamond(16));
         public static Sprite HaiBadge => haiBadgeSprite ?? (haiBadgeSprite = BuildHextechHaiBadge());
+        public static Sprite RadialGlow => radialGlowSprite ?? (radialGlowSprite = BuildRadialGlow(96));
 
         public static Sprite GetCategoryIcon(string category)
         {
@@ -34,6 +36,28 @@ namespace DeepSpaceHextech
             Sprite sp = BuildCleanGlyph("Icon_" + key, GetMatrix(key), 3);
             categoryIcons[key] = sp;
             return sp;
+        }
+
+        private static Sprite BuildRadialGlow(int size)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01(1f - dist);
+                    a = a * a;
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
 
         private static string ResolveCategoryKey(string category)
