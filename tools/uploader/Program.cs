@@ -105,7 +105,12 @@ internal static class Program
         SteamUGC.SetItemTitle(handle, title);
         SteamUGC.SetItemDescription(handle, desc);
         if (!string.IsNullOrEmpty(contentDir))
+        {
             SteamUGC.SetItemContent(handle, contentDir);
+            string previewPath = @"d:\Antigravity\probably-stolen-hextech\workshop_release\preview.jpg";
+            if (System.IO.File.Exists(previewPath))
+                SteamUGC.SetItemPreview(handle, previewPath);
+        }
 
         SteamAPICall_t call = SteamUGC.SubmitItemUpdate(handle, changeNote);
         CallResult<SubmitItemUpdateResult_t> cb = CallResult<SubmitItemUpdateResult_t>.Create((res, ioFail) =>

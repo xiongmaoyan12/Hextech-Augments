@@ -33,9 +33,21 @@ namespace DeepSpaceHextech
         {
             string key = ResolveCategoryKey(category);
             if (categoryIcons.TryGetValue(key, out Sprite existing) && existing != null) return existing;
+            // v2.2.0 优先从官方 ModLoader 加载精绘 16-bit 六边形流派徽章（零权限）
+            Sprite modArt = HextechEvents.GetEventSprite("emblem_" + key);
+            if (modArt != null)
+            {
+                categoryIcons[key] = modArt;
+                return modArt;
+            }
             Sprite sp = BuildCleanGlyph("Icon_" + key, GetMatrix(key), 3);
             categoryIcons[key] = sp;
             return sp;
+        }
+
+        public static bool HasCustomEmblem(string category)
+        {
+            return HextechEvents.GetEventSprite("emblem_" + ResolveCategoryKey(category)) != null;
         }
 
         private static Sprite BuildRadialGlow(int size)

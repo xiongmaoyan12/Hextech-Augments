@@ -668,27 +668,38 @@ namespace DeepSpaceHextech
                 Border(innerRim, new Color(Cyan.r, Cyan.g, Cyan.b, 0.32f));
                 Place(MakeBox(frame, "顶部光条", quality, false), 0, 0, cardWidth, 3);
 
-                // 顶部居中正六边形海克斯徽章（一半压出卡片上沿，立显 LOL 立体质感！）
+                // 顶部居中正六边形海克斯徽章（一半压出卡片上沿，优先展示精绘 16-bit 蓝金徽章！）
+                bool hasArtEmblem = HextechPixelArt.HasCustomEmblem(card.Category);
                 RectTransform hexFill = MakeRect(frame, "六边形底");
-                Place(hexFill, (cardWidth - 88) / 2f, -24, 88, 88);
-                Image hfImg = hexFill.gameObject.AddComponent<Image>();
-                hfImg.sprite = HextechPixelArt.HexEmblem;
-                hfImg.color = Color.white;
-                hfImg.raycastTarget = false;
+                Place(hexFill, (cardWidth - 94) / 2f, -26, 94, 94);
+                if (hasArtEmblem)
+                {
+                    Image artImg = hexFill.gameObject.AddComponent<Image>();
+                    artImg.sprite = HextechPixelArt.GetCategoryIcon(card.Category);
+                    artImg.color = Color.white;
+                    artImg.raycastTarget = false;
+                }
+                else
+                {
+                    Image hfImg = hexFill.gameObject.AddComponent<Image>();
+                    hfImg.sprite = HextechPixelArt.HexEmblem;
+                    hfImg.color = Color.white;
+                    hfImg.raycastTarget = false;
 
-                RectTransform hexRim = MakeRect(hexFill, "六边形光环");
-                Stretch(hexRim, 0, 0, 0, 0);
-                Image hrImg = hexRim.gameObject.AddComponent<Image>();
-                hrImg.sprite = HextechPixelArt.HexOutline;
-                hrImg.color = quality;
-                hrImg.raycastTarget = false;
+                    RectTransform hexRim = MakeRect(hexFill, "六边形光环");
+                    Stretch(hexRim, 0, 0, 0, 0);
+                    Image hrImg = hexRim.gameObject.AddComponent<Image>();
+                    hrImg.sprite = HextechPixelArt.HexOutline;
+                    hrImg.color = quality;
+                    hrImg.raycastTarget = false;
 
-                RectTransform iconRect = MakeRect(hexFill, "符文图标");
-                Place(iconRect, 24, 24, 40, 40);
-                Image iconImg = iconRect.gameObject.AddComponent<Image>();
-                iconImg.sprite = HextechPixelArt.GetCategoryIcon(card.Category);
-                iconImg.color = Color.Lerp(quality, Ink, 0.35f);
-                iconImg.raycastTarget = false;
+                    RectTransform iconRect = MakeRect(hexFill, "符文图标");
+                    Place(iconRect, 24, 24, 46, 46);
+                    Image iconImg = iconRect.gameObject.AddComponent<Image>();
+                    iconImg.sprite = HextechPixelArt.GetCategoryIcon(card.Category);
+                    iconImg.color = Color.Lerp(quality, Ink, 0.35f);
+                    iconImg.raycastTarget = false;
+                }
 
                 // 居中大标题（象牙白，上移配合半压出六边形）
                 Text title = Label(frame, HextechLoc.CardName(card), 22, Ink, 20, 82, cardWidth - 40, 34);
@@ -873,10 +884,10 @@ namespace DeepSpaceHextech
                 Border(icBox, quality);
                 RectTransform icRect = MakeRect(icBox, "小图标");
                 Place(icRect, 8, 8, 32, 32);
-                Image icImg = icRect.gameObject.AddComponent<Image>();
-                icImg.sprite = HextechPixelArt.GetCategoryIcon(card.Category);
-                icImg.color = quality;
-                icImg.raycastTarget = false;
+                    Image icImg = icRect.gameObject.AddComponent<Image>();
+                    icImg.sprite = HextechPixelArt.GetCategoryIcon(card.Category);
+                    icImg.color = HextechPixelArt.HasCustomEmblem(card.Category) ? Color.white : quality;
+                    icImg.raycastTarget = false;
                 bool mirrored = state != null && state.MirroredAugmentId == cid;
                 string titleText = mirrored ? HextechLoc.CardName(card) + HextechLoc.T("  【镜像强化】", "  [CLONED]") : HextechLoc.CardName(card);
                 Label(frame, titleText, 19, quality, 74, 10, 460, 28);
@@ -1075,12 +1086,23 @@ namespace DeepSpaceHextech
                     RectTransform llBox = MakeBox(right, "房东卡", neutralized ? Surface : new Color(0.16f, 0.05f, 0.06f, 0.96f), false);
                     Place(llBox, 12, 10, 394, 78);
                     Border(llBox, neutralized ? Cyan : rustRed);
+                    float llTextX = 10f;
+                    Sprite llPortrait = HextechEvents.GetEventSprite("emblem_landlord");
+                    if (llPortrait != null)
+                    {
+                        RectTransform pRect = MakeRect(llBox, "房东头像");
+                        Place(pRect, 8, 9, 60, 60);
+                        Image pImg = pRect.gameObject.AddComponent<Image>();
+                        pImg.sprite = llPortrait;
+                        pImg.raycastTarget = false;
+                        llTextX = 76f;
+                    }
                     string llTag = state.LandlordTorn ? HextechLoc.T("【已撕毁】", "[TORN]")
                         : (immune ? HextechLoc.T("【4级彩绊已识破免疫】", "[IMMUNE]")
                         : (state.LandlordDowngraded ? HextechLoc.T("【已贿赂降级】", "[BRIBED]") : HextechLoc.T("【房东海克斯】", "[LANDLORD]")));
-                    Label(llBox, $"{llTag} {HextechLoc.T(ll.NameZh, ll.NameEn)}", 14, neutralized ? Cyan : new Color(0.95f, 0.45f, 0.45f), 10, 6, 270, 22);
+                    Label(llBox, $"{llTag} {HextechLoc.T(ll.NameZh, ll.NameEn)}", 13, neutralized ? Cyan : new Color(0.95f, 0.45f, 0.45f), llTextX, 6, 214, 22);
                     string llDesc = state.LandlordDowngraded ? HextechLoc.T(ll.DowngradedZh, ll.DowngradedEn) : HextechLoc.T(ll.EffectZh, ll.EffectEn);
-                    Label(llBox, llDesc, 11, Ink, 10, 32, 274, 38);
+                    Label(llBox, llDesc, 11, Ink, llTextX, 32, 214, 38);
                     if (!neutralized && !state.LandlordDowngraded)
                     {
                         Button bribeBtn = MakeButton(llBox, "贿赂房东", HextechLoc.T($"贿赂 {ll.BribeCost}¢", $"Bribe {ll.BribeCost}¢"), delegate
