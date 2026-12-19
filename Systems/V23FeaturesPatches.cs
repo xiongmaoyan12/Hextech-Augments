@@ -252,7 +252,7 @@ namespace DeepSpaceHextech
                 if (HextechUI.Instance != null)
                     HextechUI.Instance.ShowToast(
                         HextechLoc.T("★ 恶魔贷款提前清偿！", "★ Devil's Loan Paid Early!"),
-                        HextechLoc.T("奖励：额外获赠 1 次海克斯三选一！", "Bonus: +1 extra Hextech Augment offer!"),
+                        HextechLoc.T("奖励：次日晨间将额外弹出 1 次海克斯三选一！", "Bonus: +1 extra Hextech Augment offer next morning!"),
                         new Color(0.77f, 0.48f, 0.98f));
             }
             state.Save(store);

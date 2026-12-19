@@ -125,9 +125,15 @@ namespace DeepSpaceHextech
             {
                 GameItem relic = HextechItems.SpawnRandomRelicToShop();
                 HextechItems.SpawnToShop(HextechItems.PrismCube);
-                rewardMsg = relic != null
-                    ? HextechLoc.T($"稀世藏品「{relic.GetDisplayName(true)}」+ 棱彩魔方！", $"Relic [{relic.GetDisplayName(true)}] + Prism Cube!")
-                    : HextechLoc.T("棱彩魔方 + 220¢！", "Prism Cube + 220¢!");
+                if (relic != null)
+                {
+                    rewardMsg = HextechLoc.T($"稀世藏品「{relic.GetDisplayName(true)}」+ 棱彩魔方！", $"Relic [{relic.GetDisplayName(true)}] + Prism Cube!");
+                }
+                else
+                {
+                    if (PlayerStore.HasInstance) PlayerStore.Instance.playerCash += 220;
+                    rewardMsg = HextechLoc.T("棱彩魔方 + 220¢！", "Prism Cube + 220¢!");
+                }
             }
             else
             {
