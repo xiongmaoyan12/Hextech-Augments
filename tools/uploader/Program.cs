@@ -15,8 +15,10 @@ internal static class Program
         string title = "Hextech Augments (海克斯强化符文)";
 
         string zhDesc =
-            "作者：汐  |  版本：2.3.0  |  GitHub：https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
+            "作者：汐  |  版本：2.3.1  |  GitHub：https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
             "为《深空当铺：可能是偷的》加入纯正 LOL 蓝金风格的海克斯随机强化符文资料片（完全免费，订阅即玩，无需任何前置，零敏感权限绿标）。\n\n" +
+            "【v2.3.1 紧急热修】\n" +
+            "• 【修复开局选奇遇/海克斯无限刷新】修复 Day 1 开局奇遇弹窗因缺少展示锁导致每 0.7 秒无限重随刷新界面的恶性 Bug！\n\n" +
             "【v2.3.0 重大更新：限时黑市盲拍 + 4阶商店评级 + 更新公告弹窗 + 8张新海克斯（总计 59 张）】\n" +
             "• 【限时黑市盲拍（F8 → 市场合成）】每 6 天刷新神秘拍品，与 AI 竞拍客博弈！持有「全知义眼」可偷看估值区间，「空间站教父」享 8 折威慑截胡！\n" +
             "• 【4 阶商店评级晋升】街边黑店 → 信用典当行 → 空间站名号 → 深空财阀，解锁刷新底价 -10¢、上限 +1、盲拍底价 -15% & 每周分红 +120¢ 等永久特权。\n" +
@@ -54,8 +56,10 @@ internal static class Program
             "v2.2.1 Deep Reliability Overhaul: Fixed Anvil & Airdrop 'Not enough space' bug, fixed Appraisal Master Awakening infinite-cash exploit (sell-only + real tag validation + persistent UID guard), fixed hidden stat hooks & all 6-tab UI refresh! Native IMod, zero prerequisites, caps=none.";
 
         string enDesc =
-            "Author: 汐  |  Version: 2.3.0  |  GitHub: https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
+            "Author: 汐  |  Version: 2.3.1  |  GitHub: https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
             "A full LOL-style Hextech Augments roguelike expansion for Probably Stolen (Free, native IMod, zero prerequisites, caps=none).\n\n" +
+            "[v2.3.1 Hotfix]\n" +
+            "• [Fixed Opening Screen Loop] Fixed a critical bug where the Day-1 Station Portal selection screen kept re-rolling every 0.7 seconds before you could click.\n\n" +
             "[v2.3.0 Major Update: Black-Market Auctions, Shop Rank, What's New Popup & 8 New Augments (59 Total)]\n" +
             "• [Timed Black-Market Auctions] Every 6 days a mystery lot spawns in F8 → Market against an AI rival! All-Seeing Eye peeks value; Godfather gets 20% discount.\n" +
             "• [4-Tier Shop Rank Progression] Street Pawn → Trusted Broker → Station Notable → Orbital Tycoon with permanent perks (cheaper rerolls, +1 max augment, weekly dividend).\n" +
@@ -88,7 +92,7 @@ internal static class Program
             "• [Tier-4 Prismatic Synergies & 6 Hidden Duo Combos] Upgrade all 5 traits to Tier-4 Prismatic, and unlock 6 hidden two-card combos.\n" +
             "• [Market Events, F8 Forge & Cross-Save Codex] Periodic Mystery Merchant (Trait Emblems & Prismatic Upgrade Scroll), 3-day Market Waves, F8 fixed-recipe crafting, and cross-save Codex & Milestones.";
 
-        string changeNote = "v2.3.0: Timed Black-Market Auctions, 4-Tier Shop Rank Progression, In-Game What's New Popup & 8 New Augments (59 Total) covering Scratchers, Wine/Aging, Breeding, The Junker Recycler/Deconstructor, Pellets, Bank VIP, Devil's Loan & Cassettes!";
+        string changeNote = "v2.3.1 Hotfix: Fixed critical bug where the Day-1 Opening Portal / Hextech selection screen kept re-rolling every 0.7 seconds!";
 
         Environment.SetEnvironmentVariable("SteamAppId", AppId.ToString());
         if (!SteamAPI.Init())

@@ -18,7 +18,7 @@ namespace DeepSpaceHextech
         public void Init(ModManifest manifest)
         {
             HextechItems.RegisterHooks();
-            HextechLog.Info("Hextech Augments v2.3.0 initialized.");
+            HextechLog.Info("Hextech Augments v2.3.1 initialized.");
         }
 
         public void OnEnable()
@@ -63,6 +63,7 @@ namespace DeepSpaceHextech
         private float offerReadyAt;
         private bool offerQueued;
         private bool portalQueued;
+        private bool portalShown;
         private bool storyEventQueued;
         private HextechStoryEvent pendingStoryEvent;
         private string pendingReforgeTargetId;
@@ -118,7 +119,7 @@ namespace DeepSpaceHextech
                 {
                     HextechState state = EnsureState();
                     int day = CurrentDay();
-                    if (state != null && !state.PortalChosen && day == 1 && state.SelectedIds.Count == 0 && !portalQueued)
+                    if (state != null && !state.PortalChosen && day == 1 && state.SelectedIds.Count == 0 && !portalQueued && !portalShown)
                     {
                         if (Settings.EnableOpeningPortal.Value)
                         {
@@ -171,6 +172,8 @@ namespace DeepSpaceHextech
                 HextechState.Current.NextOfferDay = 1;
                 HextechState.Current.Save();
                 offerQueued = false;
+                portalQueued = false;
+                portalShown = false;
                 if (HextechWhatsNew.ShouldShowForCurrentVersion() && HextechUI.Instance != null)
                 {
                     HextechUI.Instance.ShowWhatsNewPopup();
@@ -186,6 +189,8 @@ namespace DeepSpaceHextech
                 if (!PlayerStore.HasInstance) return;
                 HextechState.Load(PlayerStore.Instance, false);
                 HextechState state = HextechState.Current;
+                portalQueued = false;
+                portalShown = false;
                 int day = CurrentDay();
                 if (state.OfferOpen && state.OfferIds.Count > 0)
                     QueueOffer(0.5f);
@@ -623,10 +628,13 @@ namespace DeepSpaceHextech
 
         private void TryOpenQueuedPortal()
         {
-            if (!portalQueued || Time.unscaledTime < offerReadyAt || HextechUI.Instance == null) return;
+            if (!portalQueued || portalShown || Time.unscaledTime < offerReadyAt || HextechUI.Instance == null) return;
+            HextechState state = EnsureState();
+            if (state == null || state.PortalChosen) { portalQueued = false; return; }
             StartOfDayUIManager morning = StartOfDayUIManager.Instance;
             if (morning != null && morning.UIPanel != null && morning.UIPanel.activeInHierarchy) return;
             portalQueued = false;
+            portalShown = true;
             HextechUI.Instance.ShowPortalOffer(PortalCatalog.RollThree());
             HextechAudio.Play(HextechSfx.OfferOpen);
         }
@@ -665,6 +673,8 @@ namespace DeepSpaceHextech
                 HextechPortal portal = PortalCatalog.Get(portalId);
                 state.PortalId = portal.Id;
                 state.PortalChosen = true;
+                portalQueued = false;
+                portalShown = false;
                 state.Save();
                 HextechAudio.Play(HextechSfx.CardSelect);
                 if (HextechUI.Instance != null)
