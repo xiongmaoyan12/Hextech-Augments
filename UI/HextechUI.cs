@@ -479,6 +479,7 @@ namespace DeepSpaceHextech
                 if (canvas == null) return;
                 FitPanels();
                 ClampFloatingButton();
+                ClampMiniHud();
                 UpdateToasts();
                 if (floatingNotifyDot != null)
                 {
@@ -930,18 +931,19 @@ namespace DeepSpaceHextech
         private void CreateMiniHud()
         {
             miniHudRoot = MakeBox(canvasRect, "当票脉搏HUD", new Color(0.038f, 0.075f, 0.145f, 0.88f), true);
-            miniHudRoot.anchorMin = new Vector2(0f, 1f);
-            miniHudRoot.anchorMax = new Vector2(0f, 1f);
-            miniHudRoot.pivot = new Vector2(0f, 1f);
-            miniHudRoot.anchoredPosition = new Vector2(16f, -110f);
-            miniHudRoot.sizeDelta = new Vector2(236f, 86f);
+            // 默认停靠右下角「海」字球上方安全区，绝不遮挡左上角原版信用点/天数栏，也不撞右上角 Toast 播报条
+            miniHudRoot.anchorMin = new Vector2(1f, 0f);
+            miniHudRoot.anchorMax = new Vector2(1f, 0f);
+            miniHudRoot.pivot = new Vector2(1f, 0f);
+            miniHudRoot.anchoredPosition = new Vector2(-18f, 162f);
+            miniHudRoot.sizeDelta = new Vector2(236f, 88f);
             Border(miniHudRoot, Cyan);
 
             RectTransform dot = MakeBox(miniHudRoot, "脉搏灯", HexBlue, false);
             Place(dot, 10, 10, 8, 8);
             miniHudDot = dot.GetComponent<Image>();
 
-            miniHudTitle = Label(miniHudRoot, HextechLoc.T("海克斯当票 · 第 1 周", "Hextech · Week 1"), 13, Amber, 24, 5, 168, 20);
+            miniHudTitle = Label(miniHudRoot, HextechLoc.T("海克斯当票 · 第 1 周", "Hextech · Week 1"), 13, Amber, 24, 5, 172, 20);
             Button foldBtn = MakeButton(miniHudRoot, "折叠HUD", "—", delegate
             {
                 HextechState st = HextechState.Current;
@@ -963,7 +965,62 @@ namespace DeepSpaceHextech
                 if (mainPanel != null && !mainPanel.gameObject.activeSelf) TogglePanel();
                 else { panelFingerprint = null; RefreshPanel(); }
             });
+
+            HextechFloatingDrag drag = miniHudRoot.gameObject.AddComponent<HextechFloatingDrag>();
+            drag.Initialize(miniHudRoot, canvasRect, canvas, true);
+            drag.PositionChanged = delegate(Vector2 position)
+            {
+                Guard(delegate
+                {
+                    HextechState st = HextechState.Current;
+                    if (st == null) return;
+                    st.MiniHudCustomPos = true;
+                    st.MiniHudX = Mathf.Clamp01(position.x);
+                    st.MiniHudY = Mathf.Clamp01(position.y);
+                    st.Save();
+                });
+            };
+
             miniHudRoot.gameObject.SetActive(false);
+        }
+
+        private void ApplyMiniHudPosition(HextechState st)
+        {
+            if (miniHudRoot == null) return;
+            if (st != null && st.MiniHudCustomPos)
+            {
+                Vector2 p = new Vector2(Mathf.Clamp01(st.MiniHudX), Mathf.Clamp01(st.MiniHudY));
+                miniHudRoot.anchorMin = p;
+                miniHudRoot.anchorMax = p;
+                miniHudRoot.pivot = new Vector2(1f, 0f);
+                miniHudRoot.anchoredPosition = Vector2.zero;
+            }
+            else
+            {
+                miniHudRoot.anchorMin = new Vector2(1f, 0f);
+                miniHudRoot.anchorMax = new Vector2(1f, 0f);
+                miniHudRoot.pivot = new Vector2(1f, 0f);
+                miniHudRoot.anchoredPosition = new Vector2(-18f, 162f);
+            }
+            ClampMiniHud();
+        }
+
+        private void ClampMiniHud()
+        {
+            if (miniHudRoot == null || canvasRect == null || !miniHudRoot.gameObject.activeSelf) return;
+            Vector2 size = canvasRect.rect.size;
+            if (size.x <= 0f || size.y <= 0f) return;
+            Vector2 r = miniHudRoot.rect.size;
+            Vector2 pv = miniHudRoot.pivot;
+            Vector2 a = miniHudRoot.anchorMin;
+            Vector2 p = miniHudRoot.anchoredPosition;
+            float leftExt = r.x * pv.x + 8f;
+            float rightExt = r.x * (1f - pv.x) + 8f;
+            float botExt = r.y * pv.y + 8f;
+            float topExt = r.y * (1f - pv.y) + 8f;
+            p.x = Mathf.Clamp(p.x, leftExt - size.x * a.x, size.x * (1f - a.x) - rightExt);
+            p.y = Mathf.Clamp(p.y, botExt - size.y * a.y, size.y * (1f - a.y) - topExt);
+            miniHudRoot.anchoredPosition = p;
         }
 
         private void RefreshMiniHud()
@@ -976,6 +1033,7 @@ namespace DeepSpaceHextech
             miniHudRoot.gameObject.SetActive(show);
             if (!show) return;
 
+            ApplyMiniHudPosition(st);
             HextechWeeklyContracts.EnsureWeekInitialized(st, StoreStation.GetDayCounter());
             int daysLeft = PlayerStore.Instance.GetRentDayCounter();
             int unclaimed = HextechWeeklyContracts.CountUnclaimedRewards(st);
@@ -989,11 +1047,13 @@ namespace DeepSpaceHextech
             {
                 miniHudRoot.sizeDelta = new Vector2(236f, 28f);
                 miniHudBody.gameObject.SetActive(false);
+                ClampMiniHud();
                 return;
             }
 
             miniHudRoot.sizeDelta = new Vector2(236f, 88f);
             miniHudBody.gameObject.SetActive(true);
+            ClampMiniHud();
 
             string line1 = HextechLoc.T("周约：暂无", "Contract: None");
             if (st.WeeklyChallenges != null && st.WeeklyChallenges.Count > 0)
@@ -1493,6 +1553,22 @@ namespace DeepSpaceHextech
                 RefreshPanel();
             }, hudOn ? HexBlue : Muted);
             Place(hudBtn.GetComponent<RectTransform>(), 654, 382, 174, 36);
+
+            Button resetHudBtn = MakeButton(body, "复位HUD", HextechLoc.T("复位HUD位置", "Reset HUD Pos"), delegate
+            {
+                HextechState st = HextechState.Current;
+                if (st != null)
+                {
+                    st.MiniHudCustomPos = false;
+                    st.MiniHudX = 0.985f;
+                    st.MiniHudY = 0.21f;
+                    st.Save();
+                }
+                ApplyMiniHudPosition(st);
+                ShowToast(HextechLoc.T("脉搏 HUD 已复位", "Mini-HUD Reset"),
+                    HextechLoc.T("已恢复到右侧安全区（可随时按住自由拖动）", "Restored to bottom-right safe area (draggable anytime)."), HexBlue);
+            }, Cyan);
+            Place(resetHudBtn.GetComponent<RectTransform>(), 22, 412, 174, 24);
 
             Label(body, HextechLoc.T("音效与实时播报", "SFX & Trigger Toasts"), 18, Ink, 22, 432, 320, 30);
             bool sfxOn = owner.Settings.EnableSoundEffects.Value;
@@ -2008,12 +2084,14 @@ namespace DeepSpaceHextech
         private RectTransform target;
         private RectTransform bounds;
         private Canvas canvas;
+        private bool clampByRect;
 
-        internal void Initialize(RectTransform rect, RectTransform canvasBounds, Canvas ownerCanvas)
+        internal void Initialize(RectTransform rect, RectTransform canvasBounds, Canvas ownerCanvas, bool useRectBounds = false)
         {
             target = rect;
             bounds = canvasBounds;
             canvas = ownerCanvas;
+            clampByRect = useRectBounds;
         }
 
         public void OnBeginDrag(PointerEventData eventData)
@@ -2031,9 +2109,23 @@ namespace DeepSpaceHextech
                 Vector2 size = bounds.rect.size;
                 Vector2 a = target.anchorMin;
                 Vector2 p = target.anchoredPosition;
-                float margin = 36 * target.localScale.x;
-                p.x = Mathf.Clamp(p.x, margin - size.x * a.x, size.x * (1 - a.x) - margin);
-                p.y = Mathf.Clamp(p.y, margin - size.y * a.y, size.y * (1 - a.y) - margin);
+                if (clampByRect)
+                {
+                    Vector2 r = target.rect.size;
+                    Vector2 pv = target.pivot;
+                    float leftExt = r.x * pv.x + 8f;
+                    float rightExt = r.x * (1f - pv.x) + 8f;
+                    float botExt = r.y * pv.y + 8f;
+                    float topExt = r.y * (1f - pv.y) + 8f;
+                    p.x = Mathf.Clamp(p.x, leftExt - size.x * a.x, size.x * (1f - a.x) - rightExt);
+                    p.y = Mathf.Clamp(p.y, botExt - size.y * a.y, size.y * (1f - a.y) - topExt);
+                }
+                else
+                {
+                    float margin = 36 * target.localScale.x;
+                    p.x = Mathf.Clamp(p.x, margin - size.x * a.x, size.x * (1 - a.x) - margin);
+                    p.y = Mathf.Clamp(p.y, margin - size.y * a.y, size.y * (1 - a.y) - margin);
+                }
                 target.anchoredPosition = p;
             }
             catch (Exception) { }

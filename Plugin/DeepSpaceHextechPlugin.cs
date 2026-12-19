@@ -18,7 +18,7 @@ namespace DeepSpaceHextech
         public void Init(ModManifest manifest)
         {
             HextechItems.RegisterHooks();
-            HextechLog.Info("Hextech Augments v2.2.1 initialized.");
+            HextechLog.Info("Hextech Augments v2.2.2 initialized.");
         }
 
         public void OnEnable()

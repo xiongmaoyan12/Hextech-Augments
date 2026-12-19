@@ -125,8 +125,9 @@ namespace DeepSpaceHextech
         public List<string> ClaimedWeeklyKeys = new List<string>();
         public List<WeeklyReportSnapshot> WeeklyReports = new List<WeeklyReportSnapshot>();
         public bool MiniHudCollapsed;
-        public float MiniHudX = 0.015f;
-        public float MiniHudY = 0.86f;
+        public bool MiniHudCustomPos;
+        public float MiniHudX = 0.985f;
+        public float MiniHudY = 0.21f;
 
         // v2.2.0 房东也抽海克斯状态
         public string LandlordAugmentId = string.Empty;

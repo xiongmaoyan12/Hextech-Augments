@@ -15,8 +15,11 @@ internal static class Program
         string title = "Hextech Augments (海克斯强化符文)";
 
         string zhDesc =
-            "作者：汐  |  版本：2.2.1  |  GitHub：https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
+            "作者：汐  |  版本：2.2.2  |  GitHub：https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
             "为《深空当铺：可能是偷的》加入纯正 LOL 蓝金风格的海克斯随机强化符文资料片（完全免费，订阅即玩，无需任何前置，零敏感权限绿标）。\n\n" +
+            "【v2.2.2 修复左上角状态栏遮挡信用点 & 自由拖拽 HUD】\n" +
+            "• 【修复遮挡信用点】将「当票脉搏 HUD」默认位置从左上角移至右侧「海」字球上方安全区（老存档自动生效），不再遮挡原版信用点/天数栏，也不撞右上角播报条。\n" +
+            "• 【支持自由拖拽与复位】现在按住「当票脉搏 HUD」即可拖到屏幕任意位置并自动随存档保存（带精确边界防出屏）；F8 → 设置新增「复位HUD位置」按钮可随时一键恢复。\n\n" +
             "【v2.2.1 彻底根治与深度打磨版（全链路源码级审计）】\n" +
             "• 【彻底修复锻造器与全部空投报“空间不足”】修复底层 GraphUtils.TryAcceptAll 返回值判定写反（官方返回 0 代表全部放入成功），导致空仓也报空间不足并无法领取锻造器/罗盘/藏品的致命 Bug；现在仓库有空位直接精准落入主仓库/后柜台（绝不误放顾客前台），仓库暂满自动完整序列进 F8 顶栏「📦领空投」箱，且空投箱里的锻造器/刷新币/芯片/豁免令/魔方可直接在 F8 消耗生效！\n" +
             "• 【彻底根治鉴宝宗师觉醒与所有交易刷钱漏洞】修复 GameItem.EnableTag(skipValidate: true) 导致防刷标签从未刷新 modifiedState、以及买货阶段误触发鉴宝分红/觉醒分红/契约杀手的根源问题；升级为「仅卖出结算 + 真实 Tag 校验刷新 + 存档级 UID 黑名单 + 最低成交价 10¢」四重防刷铁锁，彻底告别提款机 Bug！\n" +
@@ -46,8 +49,11 @@ internal static class Program
             "v2.2.1 Deep Reliability Overhaul: Fixed Anvil & Airdrop 'Not enough space' bug, fixed Appraisal Master Awakening infinite-cash exploit (sell-only + real tag validation + persistent UID guard), fixed hidden stat hooks & all 6-tab UI refresh! Native IMod, zero prerequisites, caps=none.";
 
         string enDesc =
-            "Author: 汐  |  Version: 2.2.1  |  GitHub: https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
+            "Author: 汐  |  Version: 2.2.2  |  GitHub: https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
             "A full LOL-style Hextech Augments roguelike expansion for Probably Stolen (Free, native IMod, zero prerequisites, caps=none).\n\n" +
+            "[v2.2.2 Mini-HUD Overlap Fix & Drag Support]\n" +
+            "• [Fixed Credits Overlap] Moved the Pawnshop Pulse Mini-HUD out of the top-left corner to the bottom-right safe area above the floating Hextech button (auto-applied to existing saves), so it never covers player credits or overlaps top-right toasts.\n" +
+            "• [Draggable + Reset Button] You can now drag the Mini-HUD anywhere on screen with saved per-run position and exact screen-edge clamping, plus a 'Reset HUD Pos' button in F8 Settings.\n\n" +
             "[v2.2.1 Deep Reliability & Polish Overhaul]\n" +
             "• [Fixed Anvils & Airdrops 'Not enough space' Bug] Fixed reversed GraphUtils.TryAcceptAll return-value check (0 = all placed successfully) that falsely reported 'Not enough space' even in an empty shop! Airdrops now deliver cleanly to Main Storage / Back Counter (never the customer counter), preserve full item data in the F8 Airdrop Box when full, and Anvils / Coins / Chips / Pardons / Cubes inside the Airdrop Box can now be used directly from F8!\n" +
             "• [Fixed Appraisal Master Awakening & Trade Infinite-Cash Exploit] Fixed EnableTag(skipValidate: true) never refreshing modifiedState and buy-side trades triggering Appraisal/Bounty payouts. Upgraded to a 4-layer anti-exploit lock (strict sell-only + real tag validation + persistent UID ledger + >=10¢ threshold).\n" +
@@ -72,7 +78,7 @@ internal static class Program
             "• [Tier-4 Prismatic Synergies & 6 Hidden Duo Combos] Upgrade all 5 traits to Tier-4 Prismatic, and unlock 6 hidden two-card combos.\n" +
             "• [Market Events, F8 Forge & Cross-Save Codex] Periodic Mystery Merchant (Trait Emblems & Prismatic Upgrade Scroll), 3-day Market Waves, F8 fixed-recipe crafting, and cross-save Codex & Milestones.";
 
-        string changeNote = "v2.2.1 Deep Reliability Overhaul: Fixed Anvils & Airdrops falsely saying 'Not enough space' (empty shop bug), fixed Appraisal Master Awakening & trade infinite-cash exploit (strict sell-only + real tag validation + persistent UID guard), wired missing Anvil/Relic/Tier-4 bonuses, fixed 6-tab F8 live refresh & clean new Workshop cover!";
+        string changeNote = "v2.2.2: Fixed Mini-HUD overlapping top-left credits (moved to safe bottom-right area above floating button), added drag-and-save positioning with exact screen-bound clamping & Reset HUD Pos button in F8 Settings!";
 
         Environment.SetEnvironmentVariable("SteamAppId", AppId.ToString());
         if (!SteamAPI.Init())

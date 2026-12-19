@@ -7,7 +7,7 @@
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <Deterministic>true</Deterministic>
     <Nullable>disable</Nullable>
-    <Version>2.2.1</Version>
+    <Version>2.2.2</Version>
     <DefaultItemExcludes>$(DefaultItemExcludes);tools\**;workshop_*\**;_gh_sync\**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
