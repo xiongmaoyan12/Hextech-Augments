@@ -44,6 +44,26 @@ namespace DeepSpaceHextech
                     // Instantiate the dedicated inventory now; never attach it to the player's backpack.
                     PandoraSystem.Storage.ToString();
                 }
+                else if (card.Id == "prismatic_devil_loan")
+                {
+                    PlayerStore store = PlayerStore.Instance;
+                    if (store != null)
+                    {
+                        int loan = Mathf.Clamp(store.rentValue * 2, 600, 3200);
+                        int totalDebt = Mathf.RoundToInt(loan * 1.15f);
+                        store.playerCash += loan;
+                        state.DevilLoanDebt += totalDebt;
+                        state.DevilLoanCyclesLeft = 2;
+                        state.DevilLoanEarlyBonusGiven = false;
+                        state.RecordStat("prismatic_devil_loan", loan);
+                        if (HextechUI.Instance != null)
+                            HextechUI.Instance.ShowToast(
+                                HextechLoc.T("★ 恶魔贷款到账！", "★ Devil's Loan Granted!"),
+                                HextechLoc.T($"获 +{loan}¢（2 周期内归还 {totalDebt}¢；提前还清送三选一）",
+                                    $"+{loan}¢ (repay {totalDebt}¢ in 2 cycles; early = bonus offer)"),
+                                new Color(0.77f, 0.48f, 0.98f));
+                    }
+                }
                 state.Save();
             }
             catch (Exception ex) { HextechLog.Error("Card acquisition effect failed: " + card.Id, ex); }
@@ -104,6 +124,8 @@ namespace DeepSpaceHextech
                 if (state == null || day < 1 || state.LastDailySettlementDay == day) return;
                 PlayerStore store = PlayerStore.Instance;
                 if (store == null) return;
+
+                V23DailyHelper.OnDayBegan(state, store, day);
 
                 if (Has("gold_compound_interest"))
                 {

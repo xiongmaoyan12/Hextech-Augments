@@ -138,6 +138,32 @@ namespace DeepSpaceHextech
         // v2.2.1 存档级防刷卖货 UID 锁（与物品永久 Tag 双保险）
         public List<int> PaidSoldItemUids = new List<int>();
 
+        // v2.3.0 黑市盲拍 / 商店评级晋升 / 刮刮乐 / 恶魔贷款 / 磁带总台
+        public int NextAuctionDay = 6;
+        public bool AuctionActive;
+        public int AuctionLotType;
+        public int AuctionStartBid;
+        public int AuctionCurrentBid;
+        public int AuctionRivalBid;
+        public int AuctionExpireDay;
+        public bool AuctionWonThisLot;
+        public int ShopRankTier;
+        public int TotalTradesLifetime;
+        public int TotalRevenueLifetime;
+        public int ContractsCompletedLifetime;
+        public int LandlordsDefeatedLifetime;
+        public int AuctionsWonLifetime;
+        public int DevilLoanDebt;
+        public int DevilLoanCyclesLeft;
+        public bool DevilLoanEarlyBonusGiven;
+        public int ScratcherBonusCashToday;
+        public int ScratcherBonusDay = -1;
+        public int CassetteBuffDay = -1;
+        public int CassetteBuffType;
+        public int AgingBoostDay = -1;
+        public int DeconstructorDropsToday;
+        public int DeconstructorDropDay = -1;
+
         public static void Load(PlayerStore store, bool reset)
         {
             try

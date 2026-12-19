@@ -15,8 +15,13 @@ internal static class Program
         string title = "Hextech Augments (海克斯强化符文)";
 
         string zhDesc =
-            "作者：汐  |  版本：2.2.2  |  GitHub：https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
+            "作者：汐  |  版本：2.3.0  |  GitHub：https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
             "为《深空当铺：可能是偷的》加入纯正 LOL 蓝金风格的海克斯随机强化符文资料片（完全免费，订阅即玩，无需任何前置，零敏感权限绿标）。\n\n" +
+            "【v2.3.0 重大更新：限时黑市盲拍 + 4阶商店评级 + 更新公告弹窗 + 8张新海克斯（总计 59 张）】\n" +
+            "• 【限时黑市盲拍（F8 → 市场合成）】每 6 天刷新神秘拍品，与 AI 竞拍客博弈！持有「全知义眼」可偷看估值区间，「空间站教父」享 8 折威慑截胡！\n" +
+            "• 【4 阶商店评级晋升】街边黑店 → 信用典当行 → 空间站名号 → 深空财阀，解锁刷新底价 -10¢、上限 +1、盲拍底价 -15% & 每周分红 +120¢ 等永久特权。\n" +
+            "• 【版本更新公告弹窗】每次升级后首次进游戏自动弹出更新说明（F8 → 设置 可随时重看）。\n" +
+            "• 【8 张原生空白 & 新版《Junker》适配海克斯】[银] 刮刮乐达人 / [银] 老窖陈酿 / [金] 黄金育种师 / [金] 拆机能手 / [金] 压片大亨 / [金] 银行 VIP / [彩] 恶魔贷款（提前还清白送三选一！）/ [彩] 黑市磁带总台。\n\n" +
             "【v2.2.2 修复左上角状态栏遮挡信用点 & 自由拖拽 HUD】\n" +
             "• 【修复遮挡信用点】将「当票脉搏 HUD」默认位置从左上角移至右侧「海」字球上方安全区（老存档自动生效），不再遮挡原版信用点/天数栏，也不撞右上角播报条。\n" +
             "• 【支持自由拖拽与复位】现在按住「当票脉搏 HUD」即可拖到屏幕任意位置并自动随存档保存（带精确边界防出屏）；F8 → 设置新增「复位HUD位置」按钮可随时一键恢复。\n\n" +
@@ -49,8 +54,13 @@ internal static class Program
             "v2.2.1 Deep Reliability Overhaul: Fixed Anvil & Airdrop 'Not enough space' bug, fixed Appraisal Master Awakening infinite-cash exploit (sell-only + real tag validation + persistent UID guard), fixed hidden stat hooks & all 6-tab UI refresh! Native IMod, zero prerequisites, caps=none.";
 
         string enDesc =
-            "Author: 汐  |  Version: 2.2.2  |  GitHub: https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
+            "Author: 汐  |  Version: 2.3.0  |  GitHub: https://github.com/xiongmaoyan12/Hextech-Augments\n\n" +
             "A full LOL-style Hextech Augments roguelike expansion for Probably Stolen (Free, native IMod, zero prerequisites, caps=none).\n\n" +
+            "[v2.3.0 Major Update: Black-Market Auctions, Shop Rank, What's New Popup & 8 New Augments (59 Total)]\n" +
+            "• [Timed Black-Market Auctions] Every 6 days a mystery lot spawns in F8 → Market against an AI rival! All-Seeing Eye peeks value; Godfather gets 20% discount.\n" +
+            "• [4-Tier Shop Rank Progression] Street Pawn → Trusted Broker → Station Notable → Orbital Tycoon with permanent perks (cheaper rerolls, +1 max augment, weekly dividend).\n" +
+            "• [What's New Popup] Automatically shows patch notes once per mod update (re-open anytime in F8 → Settings).\n" +
+            "• [8 New Augments] Scratcher Pro, Vintage Cellar, Golden Breeder, Deconstructor Ace, Pellet Tycoon, Bank VIP, Devil's Loan (early payoff = bonus offer!), and Cassette Hub.\n\n" +
             "[v2.2.2 Mini-HUD Overlap Fix & Drag Support]\n" +
             "• [Fixed Credits Overlap] Moved the Pawnshop Pulse Mini-HUD out of the top-left corner to the bottom-right safe area above the floating Hextech button (auto-applied to existing saves), so it never covers player credits or overlaps top-right toasts.\n" +
             "• [Draggable + Reset Button] You can now drag the Mini-HUD anywhere on screen with saved per-run position and exact screen-edge clamping, plus a 'Reset HUD Pos' button in F8 Settings.\n\n" +
@@ -78,7 +88,7 @@ internal static class Program
             "• [Tier-4 Prismatic Synergies & 6 Hidden Duo Combos] Upgrade all 5 traits to Tier-4 Prismatic, and unlock 6 hidden two-card combos.\n" +
             "• [Market Events, F8 Forge & Cross-Save Codex] Periodic Mystery Merchant (Trait Emblems & Prismatic Upgrade Scroll), 3-day Market Waves, F8 fixed-recipe crafting, and cross-save Codex & Milestones.";
 
-        string changeNote = "v2.2.2: Fixed Mini-HUD overlapping top-left credits (moved to safe bottom-right area above floating button), added drag-and-save positioning with exact screen-bound clamping & Reset HUD Pos button in F8 Settings!";
+        string changeNote = "v2.3.0: Timed Black-Market Auctions, 4-Tier Shop Rank Progression, In-Game What's New Popup & 8 New Augments (59 Total) covering Scratchers, Wine/Aging, Breeding, The Junker Recycler/Deconstructor, Pellets, Bank VIP, Devil's Loan & Cassettes!";
 
         Environment.SetEnvironmentVariable("SteamAppId", AppId.ToString());
         if (!SteamAPI.Init())

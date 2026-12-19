@@ -18,7 +18,7 @@ namespace DeepSpaceHextech
         public void Init(ModManifest manifest)
         {
             HextechItems.RegisterHooks();
-            HextechLog.Info("Hextech Augments v2.2.2 initialized.");
+            HextechLog.Info("Hextech Augments v2.3.0 initialized.");
         }
 
         public void OnEnable()
@@ -171,6 +171,10 @@ namespace DeepSpaceHextech
                 HextechState.Current.NextOfferDay = 1;
                 HextechState.Current.Save();
                 offerQueued = false;
+                if (HextechWhatsNew.ShouldShowForCurrentVersion() && HextechUI.Instance != null)
+                {
+                    HextechUI.Instance.ShowWhatsNewPopup();
+                }
             }
             catch (Exception ex) { HextechLog.Error("New-run initialization failed.", ex); }
         }
@@ -189,6 +193,10 @@ namespace DeepSpaceHextech
                 {
                     OpenNewOffer(state, day);
                     QueueOffer(0.8f);
+                }
+                if (HextechWhatsNew.ShouldShowForCurrentVersion() && HextechUI.Instance != null)
+                {
+                    HextechUI.Instance.ShowWhatsNewPopup();
                 }
             }
             catch (Exception ex) { HextechLog.Error("Save load recovery failed.", ex); }
@@ -278,6 +286,7 @@ namespace DeepSpaceHextech
                 HextechState state = EnsureState();
                 if (state == null) return;
                 HextechEffects.OnNightEnded(state, CurrentDay());
+                if (PlayerStore.HasInstance) V23DailyHelper.OnNightEnded(state, PlayerStore.Instance, CurrentDay());
                 state.Save();
             }
             catch (Exception ex) { HextechLog.Error("Night-settlement effects failed safely.", ex); }
@@ -307,7 +316,7 @@ namespace DeepSpaceHextech
                 bool isExtraOffer = !isReforge && state.ExtraOffersRemaining > 0;
 
                 if (!isReforge && !isExtraOffer && replacementIndex < 0 && !Settings.AllowInfiniteAugments.Value &&
-                    state.SelectedIds.Count >= Settings.MaxAugments.Value) return;
+                    state.SelectedIds.Count >= Settings.MaxAugments.Value + (state.ShopRankTier >= 2 ? 1 : 0)) return;
 
                 List<SynergyInfo> beforeSynergies = HextechSynergy.GetActiveSynergies(state);
 
@@ -539,7 +548,7 @@ namespace DeepSpaceHextech
         private bool CanOffer(int day, HextechState state)
         {
             if (state == null || day < 1 || state.LastProcessedDay == day) return false;
-            if (!Settings.AllowInfiniteAugments.Value && state.SelectedIds.Count >= Settings.MaxAugments.Value) return false;
+            if (!Settings.AllowInfiniteAugments.Value && state.SelectedIds.Count >= Settings.MaxAugments.Value + (state.ShopRankTier >= 2 ? 1 : 0)) return false;
             return day >= Mathf.Max(1, state.NextOfferDay);
         }
 

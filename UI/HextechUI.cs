@@ -28,6 +28,7 @@ namespace DeepSpaceHextech
         private RectTransform canvasRect;
         private RectTransform mainPanel;
         private RectTransform offerPanel;
+        private RectTransform whatsNewPanel;
         private RectTransform backdrop;
         private RectTransform body;
         private RectTransform floatingButton;
@@ -1323,6 +1324,44 @@ namespace DeepSpaceHextech
                     13, Muted, 14, 332, 406, 40);
             }
 
+            // v2.3.0 玩法 B：商店评级晋升状态条 + 恶魔贷款提前清偿
+            if (state != null)
+            {
+                int rk = state.ShopRankTier;
+                Label(left, HextechLoc.T($"★ 评级：{HextechShopRankSystem.GetRankTitle(rk)}（{HextechShopRankSystem.GetRankPerk(rk)}）",
+                    $"★ Rank: {HextechShopRankSystem.GetRankTitle(rk)} ({HextechShopRankSystem.GetRankPerk(rk)})"),
+                    12, Amber, 14, 388, 406, 20);
+                Label(left, HextechShopRankSystem.GetNextGoalText(state), 11, Muted, 14, 408, 286, 18);
+                if (state.DevilLoanDebt > 0)
+                {
+                    Button repayBtn = MakeButton(left, "提前还贷", HextechLoc.T($"还贷 {state.DevilLoanDebt}¢", $"Pay {state.DevilLoanDebt}¢"),
+                        delegate { Dispatch(delegate { V23DailyHelper.TryRepayDevilLoanEarly(state); panelFingerprint = null; RefreshPanel(); }); }, Purple);
+                    Place(repayBtn.GetComponent<RectTransform>(), 304, 404, 116, 26);
+                }
+            }
+
+            // v2.3.0 玩法 A：限时黑市盲拍互动栏（底栏不挤占上方货架与租约）
+            if (state != null && state.AuctionActive)
+            {
+                HextechAuctionSystem.LotDef lot = HextechAuctionSystem.Lots[Mathf.Clamp(state.AuctionLotType, 0, HextechAuctionSystem.Lots.Length - 1)];
+                int bidRaw = state.AuctionCurrentBid + 60;
+                int bidCost = HextechAuctionSystem.GetEffectivePrice(state, bidRaw);
+                int buyRaw = Mathf.Max(state.AuctionRivalBid + 40, state.AuctionCurrentBid + 120);
+                int buyCost = HextechAuctionSystem.GetEffectivePrice(state, buyRaw);
+                string peek = state.Has("prismatic_all_seeing_eye") ? HextechLoc.T($" [义眼估值 {lot.MinEst}~{lot.MaxEst}¢]", $" [Eye {lot.MinEst}-{lot.MaxEst}¢]") : "";
+                Label(left, HextechLoc.T($"盲拍：{lot.NameZh}{peek}", $"Auction: {lot.NameEn}{peek}"), 12, Purple, 14, 434, 214, 24);
+                Button bidBtn = MakeButton(left, "竞拍加价", HextechLoc.T($"+60({bidCost}¢)", $"Bid {bidCost}¢"),
+                    delegate { Dispatch(delegate { HextechAuctionSystem.PlaceBid(state, false); panelFingerprint = null; RefreshPanel(); }); }, Cyan);
+                Place(bidBtn.GetComponent<RectTransform>(), 232, 432, 90, 28);
+                Button buyNow = MakeButton(left, "一口价", HextechLoc.T($"截胡({buyCost}¢)", $"Buy {buyCost}¢"),
+                    delegate { Dispatch(delegate { HextechAuctionSystem.PlaceBid(state, true); panelFingerprint = null; RefreshPanel(); }); }, Amber);
+                Place(buyNow.GetComponent<RectTransform>(), 326, 432, 94, 28);
+            }
+            else if (state != null)
+            {
+                Label(left, HextechLoc.T($"下次限时黑市盲拍：第 {state.NextAuctionDay} 天", $"Next Black-Market Auction: Day {state.NextAuctionDay}"), 11, HexBlue, 14, 438, 406, 20);
+            }
+
             // 右侧：F8 固定配方一键合成（纹章与海克斯消耗品）
             RectTransform right = MakeBox(body, "合成区", MetalDark, false);
             Place(right, 446, 0, 438, 470);
@@ -1589,6 +1628,51 @@ namespace DeepSpaceHextech
                 RefreshPanel();
             }, toastOn ? Cyan : Muted);
             Place(toastBtn.GetComponent<RectTransform>(), 654, 430, 174, 36);
+
+            Button notesBtn = MakeButton(body, "更新日志", HextechLoc.T($"查看 v{HextechWhatsNew.CurrentVersion} 更新公告", $"View v{HextechWhatsNew.CurrentVersion} Notes"), delegate
+            {
+                if (mainPanel != null) mainPanel.gameObject.SetActive(false);
+                ShowWhatsNewPopup();
+            }, Amber);
+            Place(notesBtn.GetComponent<RectTransform>(), 208, 412, 232, 24);
+        }
+
+        public void ShowWhatsNewPopup()
+        {
+            Guard(delegate
+            {
+                if (canvasRect == null) return;
+                if (whatsNewPanel != null) Destroy(whatsNewPanel.gameObject);
+                whatsNewPanel = MakePixelBox(canvasRect, "更新公告", Color.white, true, HextechPixelArt.PanelFrame);
+                Center(whatsNewPanel, 640, 480);
+                Border(whatsNewPanel, Amber);
+                Place(MakeBox(whatsNewPanel, "顶条", Amber, false), 0, 0, 640, 3);
+
+                Text title = Label(whatsNewPanel, HextechWhatsNew.GetTitle(), 22, Amber, 22, 16, 596, 36);
+                title.alignment = TextAnchor.MiddleCenter;
+
+                RectTransform scrollWrap = MakeBox(whatsNewPanel, "公告底", MetalDark, false);
+                Place(scrollWrap, 24, 62, 592, 344);
+                Border(scrollWrap, new Color(Cyan.r, Cyan.g, Cyan.b, 0.45f));
+                Text bodyTxt = Label(scrollWrap, HextechWhatsNew.GetBody(), 14, Ink, 16, 12, 560, 320);
+                bodyTxt.alignment = TextAnchor.UpperLeft;
+                bodyTxt.resizeTextForBestFit = true;
+                bodyTxt.resizeTextMinSize = 11;
+                bodyTxt.resizeTextMaxSize = 14;
+
+                Button okBtn = MakeButton(whatsNewPanel, "知道了", HextechLoc.T("知道了，不再提示此版本", "Got it, don't show again"), delegate
+                {
+                    HextechWhatsNew.MarkCurrentVersionSeen();
+                    if (whatsNewPanel != null) { Destroy(whatsNewPanel.gameObject); whatsNewPanel = null; }
+                    if (backdrop != null && (mainPanel == null || !mainPanel.gameObject.activeSelf) && (offerPanel == null || !offerPanel.gameObject.activeSelf))
+                        backdrop.gameObject.SetActive(false);
+                }, Cyan);
+                Place(okBtn.GetComponent<RectTransform>(), 170, 420, 300, 42);
+
+                if (backdrop != null) { backdrop.gameObject.SetActive(true); backdrop.SetAsLastSibling(); }
+                whatsNewPanel.SetAsLastSibling();
+                HextechAudio.Play(HextechSfx.OfferOpen);
+            });
         }
 
         private string GetPanelFingerprint(bool pandora)
@@ -1647,7 +1731,10 @@ namespace DeepSpaceHextech
                 {
                     key.Append('|').Append(st.ActiveMarketEvent).Append('|').Append(st.MerchantAvailable)
                        .Append('|').Append(st.ActiveEmblemCategory).Append('|').Append(st.LeaseBridgeAmount)
-                       .Append('|').Append(st.LeaseSignedDay).Append('|').Append(st.Has("prismatic_floating_lease"));
+                       .Append('|').Append(st.LeaseSignedDay).Append('|').Append(st.Has("prismatic_floating_lease"))
+                       .Append('|').Append(st.AuctionActive).Append('|').Append(st.AuctionLotType).Append('|').Append(st.AuctionCurrentBid).Append('|').Append(st.NextAuctionDay)
+                       .Append('|').Append(st.ShopRankTier).Append('|').Append(st.TotalTradesLifetime).Append('|').Append(st.TotalRevenueLifetime)
+                       .Append('|').Append(st.DevilLoanDebt);
                     if (st.MerchantStockBought != null)
                         for (int i = 0; i < st.MerchantStockBought.Count; i++)
                             key.Append(',').Append(st.MerchantStockBought[i]);

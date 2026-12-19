@@ -94,7 +94,15 @@ namespace DeepSpaceHextech
             { "quest_wasteland_king", ("[Quest] Scav Apprentice", "Scavenging", "Scav luck +5%. Quest: 12 scavenge runs -> Awaken for +30% scrap value & Star Compass.") },
             { "gold_spread_ledger", ("Spread Ledger", "Appraisal", "Earn Insight Points (max 3) on profitable spreads; spend in F8 for +100¢ or forgive haggle fail.") },
             { "prismatic_floating_lease", ("Floating Lease", "Economy", "Sign 1 weekly rent gamble in F8: Freeze rent / -20% rent (no reroll 3d) / Delay 2d (60¢ fee).") },
-            { "gold_gray_vault", ("Gray Vault", "Black Market", "Illicit deals launder 25% daily into clean cash; security inspection fines -35%.") }
+            { "gold_gray_vault", ("Gray Vault", "Black Market", "Illicit deals launder 25% daily into clean cash; security inspection fines -35%.") },
+            { "silver_scratcher_pro", ("Scratcher Pro", "Economy", "Scratcher/lottery luck +15%. Scratching refunds 5-25¢ (cap 120¢/day), small chance for a Reroll Coin.") },
+            { "silver_vintage_cellar", ("Vintage Cellar", "Industry", "Aged items & wine age +1 extra day every night; finished wine sells for +15% extra (capped).") },
+            { "gold_golden_breeder", ("Golden Breeder", "Breeding", "Rats, aquaculture & hydroponics heal and grow faster nightly; live/bred sales +20% (cap +200¢).") },
+            { "gold_deconstructor_ace", ("Deconstructor Ace", "Gunsmith", "Recycler/Deconstructor progress +35%; 25% chance nightly to recover extra scrap parts (max 2/day).") },
+            { "gold_pellet_tycoon", ("Pellet Tycoon", "Industry", "Gutterflow pellets & chem goods sell for +25% extra (cap +220¢); machine crafting speeds up.") },
+            { "gold_bank_vip", ("Bank VIP", "Factions", "Paying weekly rent rebates 8% of rent (cap 220¢) and grants +3 Upper-Deck reputation.") },
+            { "prismatic_devil_loan", ("Devil's Loan", "Economy", "Gain 2× rent upfront (600-3200¢). Repay over 2 rent cycles (+15% interest). Early payoff grants +1 Augment offer!") },
+            { "prismatic_cassette_hub", ("Cassette Hub", "Black Market", "Holding/trading black-market cassettes triggers 1 daily random store buff (+client / +cash / -crime).") }
         };
 
         private static readonly Dictionary<string, (string zh, string en)> Flavors =
@@ -150,7 +158,15 @@ namespace DeepSpaceHextech
             { "quest_wasteland_king", ("“垃圾堆里藏着整个空间站的过去和未来。”", "\"The scrapyard holds the station's past—and your future.\"") },
             { "gold_spread_ledger", ("“买低卖高不是运气，是账本上写好的剧本。”", "\"Buy low, sell high isn't luck—it's bookkeeping.\"") },
             { "prismatic_floating_lease", ("“房东喜欢稳定，而你喜欢把条款揉成筹码。”", "\"Landlords love certainty; you prefer leverage.\"") },
-            { "gold_gray_vault", ("“洗得够慢的钱，连空间站审计都挑不出毛病。”", "\"Laundered slow enough, even station auditors applaud.\"") }
+            { "gold_gray_vault", ("“洗得够慢的钱，连空间站审计都挑不出毛病。”", "\"Laundered slow enough, even station auditors applaud.\"") },
+            { "silver_scratcher_pro", ("“指甲油刮掉的不只是银粉，还有房东的笑容。”", "\"Scratch off the foil—and the landlord's smirk.\"") },
+            { "silver_vintage_cellar", ("“年份写得越久，顾客越不敢怀疑它是不是兑了水。”", "\"The older the stamp, the less they question the water.\"") },
+            { "gold_golden_breeder", ("“胖一两，多卖十块——空间站生态就是这么朴素。”", "\"Fatter critters fetch fatter credits—simple station math.\"") },
+            { "gold_deconstructor_ace", ("“别人眼里的报废铁壳，在你手里是拆不完的盲盒。”", "\"Junkers see scrap; you see pinatas full of parts.\"") },
+            { "gold_pellet_tycoon", ("“压片机咔哒一响，下层舱的晚餐就全包在我身上了。”", "\"One press clack feeds the whole lower deck.\"") },
+            { "gold_bank_vip", ("“当你欠银行足够多钱的时候，该失眠的其实是银行。”", "\"Owe the bank enough, and they're the ones losing sleep.\"") },
+            { "prismatic_devil_loan", ("“今天先当财阀，下周再想怎么解释账本。”", "\"Live like a tycoon today; explain the ledger next week.\"") },
+            { "prismatic_cassette_hub", ("“深夜电波里藏着的，可不止老歌。”", "\"Late-night static carries more than old songs.\"") }
         };
 
         public static string CardName(HextechCard c)

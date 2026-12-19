@@ -69,6 +69,8 @@ namespace DeepSpaceHextech
 
                 float extraChance = 0f;
                 if (HextechEffects.Has("gold_industrial_overclock")) extraChance += 0.35f;
+                if (HextechEffects.Has("gold_deconstructor_ace")) extraChance += 0.35f;
+                if (HextechEffects.Has("gold_pellet_tycoon")) extraChance += 0.20f;
                 if (HextechSynergy.IsTier4Active("syn_industry")) extraChance += 0.25f;
                 if (HextechSynergy.IsComboActive("combo_lights_out")) extraChance += 0.15f;
                 if (HextechState.Current != null && HextechState.Current.IsAwakened("quest_arms_tycoon")) extraChance += 0.15f;

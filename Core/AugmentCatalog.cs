@@ -71,7 +71,17 @@ namespace DeepSpaceHextech
             // v2.0.0 深空当铺灵魂原创 3 卡（看货 / 交租 / 藏赃）
             new HextechCard("gold_spread_ledger", "差价账簿", HextechQuality.Gold, "柜台与鉴宝", "低买高卖赚取高额价差时攒「识破点」（最多 3 点）；每点可在 F8 兑换 100¢ 奖金或免除 1 次砍价离场。"),
             new HextechCard("prismatic_floating_lease", "浮动租约", HextechQuality.Prismatic, "经济与豪赌", "每周可在 F8 签 1 次对赌租约：锁定本周不涨租 / 减租 20%(禁刷3天) / 延期 2 天交租(手续费 60¢)。"),
-            new HextechCard("gold_gray_vault", "灰色仓储", HextechQuality.Gold, "黑市与走私", "赃物交易自动转入安全暗格洗白，每日自动结算 25% 洁净现金；治安搜查时罚款直接减免 35%。")
+            new HextechCard("gold_gray_vault", "灰色仓储", HextechQuality.Gold, "黑市与走私", "赃物交易自动转入安全暗格洗白，每日自动结算 25% 洁净现金；治安搜查时罚款直接减免 35%。"),
+
+            // v2.3.0 原生空白系统 & The Junker 更新适配（8）
+            new HextechCard("silver_scratcher_pro", "刮刮乐达人", HextechQuality.Silver, "经济与豪赌", "刮刮乐/彩票幸运值 +15%，每次刮完返还安慰金 5~25¢（每日上限 120¢），小概率额外掉海克斯刷新币。"),
+            new HextechCard("silver_vintage_cellar", "老窖陈酿", HextechQuality.Silver, "工业与产线", "每夜打烊仓库内陈化物品/酒水额外推进 1 天陈化，出售成品酒额外 +15%（受单笔封顶保护）。"),
+            new HextechCard("gold_golden_breeder", "黄金育种师", HextechQuality.Gold, "工业与育种", "老鼠育种/水产/水培每夜额外恢复健康并小幅增重，出售活体/育种农产品额外 +20%（封顶 +200¢）。"),
+            new HextechCard("gold_deconstructor_ace", "拆机能手", HextechQuality.Gold, "工业与枪匠", "适配新版回收机/拆解机：生产进度额外 +35%，拆解/回收时 25% 概率额外掉出废料零件（每日上限 2 次）。"),
+            new HextechCard("gold_pellet_tycoon", "压片大亨", HextechQuality.Gold, "工业与产线", "适配新版沟流压片机与化学制药：压片/化学制品售价 +25%（封顶 +220¢），机器加工小幅提速。"),
+            new HextechCard("gold_bank_vip", "银行 VIP", HextechQuality.Gold, "派系与生存", "每周交租后返还周租金 8% 信用回馈（封顶 220¢），并额外获得上层精英声望 +3。"),
+            new HextechCard("prismatic_devil_loan", "恶魔贷款", HextechQuality.Prismatic, "经济与豪赌", "立刻获得 2×周租金无息巨款（600~3200¢）；未来 2 个交租周期分期归还（+15% 利息）；提前还清白送 1 次海克斯三选一！"),
+            new HextechCard("prismatic_cassette_hub", "黑市磁带总台", HextechQuality.Prismatic, "黑市与走私", "持有或交易黑市录音带时，每日自动触发 1 次全店随机 Buff（客流+1 / 黑市出价+15% / 治安证据-100）。")
         };
 
         public static IList<HextechCard> All { get { return Cards.AsReadOnly(); } }

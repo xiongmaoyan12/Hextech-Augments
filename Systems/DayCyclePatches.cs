@@ -73,7 +73,9 @@ namespace DeepSpaceHextech
             try
             {
                 HextechState state = HextechState.Current;
-                if (__instance == null || state == null || !state.HalveNextRentIncrease) return;
+                if (__instance == null || state == null) return;
+                V23DailyHelper.OnRentPaid(state, __instance);
+                if (!state.HalveNextRentIncrease) return;
                 int increase = Math.Max(0, __instance.rentValue - __state);
                 __instance.rentValue = __state + increase / 2;
                 state.HalveNextRentIncrease = false;
